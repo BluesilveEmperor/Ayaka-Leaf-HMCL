@@ -2,12 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-HMCL
 package org.jackhuang.hmcl.util.i18n.translator;
 
-import org.jackhuang.hmcl.download.ComponentRemoteVersion;
 import org.jackhuang.hmcl.util.i18n.SupportedLocale;
 import org.jackhuang.hmcl.util.platform.hardware.DeviceInfo;
 import org.jackhuang.hmcl.util.platform.macos.MacDeviceInfo;
 import org.jackhuang.hmcl.util.platform.macos.MacModel;
-import org.jackhuang.hmcl.util.versioning.GameVersionNumber;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -35,14 +33,6 @@ public class Translator {
 
     public final Locale getDisplayLocale() {
         return displayLocale;
-    }
-
-    public String getDisplayVersion(ComponentRemoteVersion remoteVersion) {
-        return remoteVersion.getSelfVersion();
-    }
-
-    public String getDisplayVersion(GameVersionNumber versionNumber) {
-        return versionNumber.toNormalizedString();
     }
 
     /// Localizes known Mac model sizes and release dates; other identities retain their names.

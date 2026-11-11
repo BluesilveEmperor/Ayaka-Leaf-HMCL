@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-HMCL
 package org.jackhuang.hmcl.util.i18n.translator;
 
-import org.jackhuang.hmcl.download.ComponentRemoteVersion;
 import org.jackhuang.hmcl.util.i18n.SupportedLocale;
 
 import java.io.IOException;
@@ -55,11 +54,6 @@ public class Translator_en_Qabs extends Translator {
 
     public Translator_en_Qabs(SupportedLocale locale) {
         super(locale);
-    }
-
-    @Override
-    public String getDisplayVersion(ComponentRemoteVersion remoteVersion) {
-        return translate(remoteVersion.getSelfVersion());
     }
 
     @Override

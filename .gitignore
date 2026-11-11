@@ -14,12 +14,7 @@ gradle.properties
 *.2
 *.log
 .mine*
-/externalgames
-NVIDIA
-minecraft-exported-crash-info*
 hmcl-exported-logs-*
-terracotta-log-*
-hmcl-mod-update-list-*
 *.hmcl-theme
 /.java/
 /.local/
@@ -33,8 +28,6 @@ language-subtag-registry
 /HMCL/build/
 /HMCLCore/build/
 /HMCLBoot/build/
-/minecraft/libraries/HMCLTransformerDiscoveryService/build/
-/minecraft/libraries/HMCLMultiMCBootstrap/build/
 /buildSrc/build/
 
 # idea
@@ -42,16 +35,12 @@ language-subtag-registry
 /out/
 /HMCL/out/
 /HMCLCore/out/
-/minecraft/libraries/HMCLTransformerDiscoveryService/out/
-/minecraft/libraries/HMCLMultiMCBootstrap/out/
 
 # eclipse
 /bin/
 /HMCL/bin/
 /HMCLBoot/bin/
 /HMCLCore/bin/
-/minecraft/libraries/HMCLTransformerDiscoveryService/bin/
-/minecraft/libraries/HMCLMultiMCBootstrap/bin/
 .classpath
 .project
 .settings

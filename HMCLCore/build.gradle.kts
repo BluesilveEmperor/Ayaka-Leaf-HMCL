@@ -41,34 +41,6 @@ dependencies {
     testImplementation(libs.jimfs)
 }
 
-tasks.processResources {
-    mustRunAfter("updateClientSha1")
-
-    listOf(
-        "HMCLTransformerDiscoveryService",
-        "HMCLMultiMCBootstrap"
-    ).map { project(":$it").tasks["jar"] as Jar }.forEach { task ->
-        dependsOn(task)
-
-        into("assets/game") {
-            from(task.outputs.files)
-        }
-    }
-}
-
-tasks.register("updateClientSha1", org.jackhuang.hmcl.gradle.component.UpdateClientSha1::class) {
-    description = "Update the embedded Minecraft client SHA-1 table"
-
-    unlistedVersionsFile.set(layout.projectDirectory.file("src/main/resources/assets/game/unlisted-versions.json"))
-    outputFile.set(layout.projectDirectory.file("src/main/resources/assets/game/client-sha1.csv"))
-}
-
-tasks.register("updateLiteLoaderVersionList", org.jackhuang.hmcl.gradle.component.UpdateLiteLoaderVersionList::class) {
-    description = "Update LiteLoader version list"
-
-    outputFile.set(projectDir.resolve("src/main/resources/assets/liteloader/versions.json"))
-}
-
 tasks.register("updateAmdGpuIDs") {
     description = "Update AMD GPU IDs"
 
