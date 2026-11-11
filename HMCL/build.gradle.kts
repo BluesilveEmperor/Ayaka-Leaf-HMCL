@@ -57,6 +57,10 @@ if (buildNumber != null) {
 
 val embedResources = configurations.register("embedResources")
 
+base {
+    archivesName.set("AyakaLeafLauncher")
+}
+
 dependencies {
     implementation(project(":HMCLCore"))
     implementation(project(":HMCLBoot"))
@@ -186,7 +190,6 @@ val jarPath = tasks.jar.get().archiveFile.get().asFile
 tasks.shadowJar {
     dependsOn(createPropertiesFile)
 
-    archiveBaseName.set("AyakaLeafLauncher")
     archiveClassifier.set(null as String?)
 
     exclude("**/package-info.class")
