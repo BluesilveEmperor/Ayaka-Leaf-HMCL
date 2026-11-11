@@ -14,6 +14,7 @@ import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 import org.jackhuang.hmcl.ayakaleaf.crypto.SecretBox;
+import org.jackhuang.hmcl.ayakaleaf.service.AyakaleafConfig;
 import org.jackhuang.hmcl.util.gson.JsonSchema;
 import org.jackhuang.hmcl.util.gson.JsonSerializable;
 import org.jackhuang.hmcl.util.gson.JsonUtils;
@@ -44,7 +45,7 @@ import static org.jackhuang.hmcl.util.logging.Logger.LOG;
 @NotNullByDefault
 @JsonAdapter(AyakaleafSettings.Adapter.class)
 @JsonSerializable
-public final class AyakaleafSettings extends ObservableSetting implements JsonSchemaSetting {
+public final class AyakaleafSettings extends ObservableSetting implements JsonSchemaSetting, AyakaleafConfig {
     /// The JSON schema supported by this settings store.
     public static final JsonSchema CURRENT_SCHEMA =
             new JsonSchema("ayakaleaf-settings", new JsonSchema.Version(1, 0, 0));
@@ -401,6 +402,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
         return port;
     }
 
+    /// Returns the base port of the Overleaf web UI.
+    @Override
+    public int getPort() {
+        return port.get();
+    }
+
     /// The deployed flag recorded after a successful first deployment.
     @SerializedName("deployed")
     private final BooleanProperty deployed = new SimpleBooleanProperty(false);
@@ -408,6 +415,18 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
     /// Returns the deployed flag property.
     public BooleanProperty deployedProperty() {
         return deployed;
+    }
+
+    /// Returns whether the service stack has completed its first deployment.
+    @Override
+    public boolean isDeployed() {
+        return deployed.get();
+    }
+
+    /// Records the deployed flag; the change is persisted by the auto-save wiring.
+    @Override
+    public void setDeployed(boolean deployed) {
+        this.deployed.set(deployed);
     }
 
     /// The container profile fingerprint persisted at deploy time for drift detection.
@@ -419,6 +438,18 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
         return containerProfile;
     }
 
+    /// Returns the container profile fingerprint persisted for drift detection.
+    @Override
+    public String getContainerProfile() {
+        return containerProfile.get();
+    }
+
+    /// Records the container profile fingerprint; persisted by the auto-save wiring.
+    @Override
+    public void setContainerProfile(String profile) {
+        containerProfile.set(profile);
+    }
+
     /// Whether the service accepts connections from the local network instead of loopback only.
     @SerializedName("allowLanAccess")
     private final BooleanProperty allowLanAccess = new SimpleBooleanProperty(false);
@@ -426,6 +457,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
     /// Returns the LAN access enablement property.
     public BooleanProperty allowLanAccessProperty() {
         return allowLanAccess;
+    }
+
+    /// Returns whether the service accepts connections from the local network.
+    @Override
+    public boolean isAllowLanAccess() {
+        return allowLanAccess.get();
     }
 
     /// The local username promoted to server admin after deployment.
@@ -446,6 +483,13 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
         return overleafImage;
     }
 
+    /// Returns the Overleaf image reference override, or an empty string to
+    /// select the default pinned image.
+    @Override
+    public String getOverleafImage() {
+        return overleafImage.get();
+    }
+
     /// The comma-separated list of enabled UI languages; the first entry binds to the base port.
     @SerializedName("enabledLanguages")
     private final StringProperty enabledLanguages = new SimpleStringProperty("en,zh-CN");
@@ -453,6 +497,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
     /// Returns the enabled languages property.
     public StringProperty enabledLanguagesProperty() {
         return enabledLanguages;
+    }
+
+    /// Returns the comma-separated list of enabled UI languages.
+    @Override
+    public String getEnabledLanguages() {
+        return enabledLanguages.get();
     }
 
     /// The registration mode: `OPEN`, `DOMAIN_LIST` or `CLOSED`.
@@ -480,6 +530,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
     /// Returns the Git-Bridge enablement property.
     public BooleanProperty enableGitBridgeProperty() {
         return enableGitBridge;
+    }
+
+    /// Returns whether the Git-Bridge sidecar is part of the service stack.
+    @Override
+    public boolean isGitBridgeEnabled() {
+        return enableGitBridge.get();
     }
 
     /// Whether the AI assistant feature is enabled.

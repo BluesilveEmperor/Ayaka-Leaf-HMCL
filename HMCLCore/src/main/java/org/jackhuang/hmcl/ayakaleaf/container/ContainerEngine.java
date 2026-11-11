@@ -66,6 +66,14 @@ public interface ContainerEngine {
         return execute(List.of("load", "-i", tarPath), 1_800_000);
     }
 
+    /// Returns whether an image with the given reference (`repository:tag`) exists locally.
+    ///
+    /// Covers both pulled and tar-imported images; used by deployment to skip
+    /// re-pulling images that are already present on the engine.
+    default boolean imageExists(String reference) {
+        return execute(List.of("inspect", reference), 30_000).isSuccess();
+    }
+
     /// Removes an image by `repository:tag`.
     default EngineResult removeImage(String repository, String tag) {
         return execute(List.of("rmi", repository + ":" + tag), 120_000);

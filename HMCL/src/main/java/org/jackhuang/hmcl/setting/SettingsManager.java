@@ -5,6 +5,7 @@ package org.jackhuang.hmcl.setting;
 import com.google.gson.JsonObject;
 import org.jackhuang.hmcl.Metadata;
 import org.jackhuang.hmcl.ayakaleaf.crypto.SecretBox;
+import org.jackhuang.hmcl.ayakaleaf.service.AyakaleafService;
 import org.jackhuang.hmcl.util.FileSaver;
 import org.jackhuang.hmcl.util.gson.JsonSchema;
 import org.jackhuang.hmcl.util.gson.JsonUtils;
@@ -305,6 +306,12 @@ public final class SettingsManager {
         if (ayakaleafSettings.isSavable()) {
             AYAKALEAF_SETTINGS_FILE.installAutoSave(ayakaleafSettings);
         }
+
+        // Bind the live settings store and the I18n formatter to the core
+        // service seam so deployment and later service operations observe
+        // property changes immediately and emit localized text.
+        AyakaleafService.initialize(ayakaleafSettings, I18n::i18n);
+
         return result.access();
     }
 
