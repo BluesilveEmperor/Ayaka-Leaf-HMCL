@@ -34,9 +34,8 @@ import java.util.*;
 
 /// Stores the current workspace's main launcher settings.
 ///
-/// This file keeps launcher-level choices such as UI preferences, network settings, selected game directory,
-/// selected instances, and account selection. Larger domain-specific stores, such as game directories,
-/// game settings presets, accounts, launcher state, and authlib-injector servers, are persisted in detached
+/// This file keeps launcher-level choices such as UI preferences, network settings, and theme selection.
+/// Larger domain-specific stores, such as launcher state and Ayakaleaf settings, are persisted in detached
 /// JSON files managed by [SettingsManager].
 @JsonAdapter(value = LauncherSettings.Adapter.class)
 @NotNullByDefault
