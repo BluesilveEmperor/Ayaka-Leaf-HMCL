@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-HMCL
 package org.jackhuang.hmcl.util.platform;
 
-import org.jackhuang.hmcl.launch.StreamPump;
 import org.jackhuang.hmcl.util.Lang;
+import org.jackhuang.hmcl.util.io.StreamPump;
 
 import java.io.IOException;
 import java.util.*;
@@ -14,8 +14,7 @@ import java.util.function.Predicate;
 /// The managed process.
 ///
 /// @author huangyuhui
-/// <!-- @see org.jackhuang.hmcl.launch.ExitWaiter -->
-/// @see org.jackhuang.hmcl.launch.StreamPump
+/// @see org.jackhuang.hmcl.util.io.StreamPump
 public final class ManagedProcess {
     private final ReentrantLock lock = new ReentrantLock();
     private final Process process;

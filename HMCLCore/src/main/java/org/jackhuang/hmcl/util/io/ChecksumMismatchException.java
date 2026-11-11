@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-HMCL
 package org.jackhuang.hmcl.util.io;
 
-import org.jackhuang.hmcl.download.ArtifactMalformedException;
 import org.jackhuang.hmcl.util.DigestUtils;
 
 import java.io.IOException;
 import java.nio.file.Path;
 
-public final class ChecksumMismatchException extends ArtifactMalformedException {
+/// Thrown when a downloaded artifact's digest does not match the expected checksum.
+public final class ChecksumMismatchException extends IOException {
 
     private final String algorithm;
     private final String expectedChecksum;

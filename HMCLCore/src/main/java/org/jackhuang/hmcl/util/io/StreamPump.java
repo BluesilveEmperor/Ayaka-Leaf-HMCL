@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (C) 2020 The HMCL Authors
 // SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-HMCL
-package org.jackhuang.hmcl.launch;
+package org.jackhuang.hmcl.util.io;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -12,27 +12,29 @@ import java.util.function.Consumer;
 
 import static org.jackhuang.hmcl.util.logging.Logger.LOG;
 
-/**
- * Pump the given input stream.
- *
- * @author huangyuhui
- */
+/// Pumps an input stream line-by-line on the calling thread.
+///
+/// Each decoded line is delivered to the callback until the stream ends or the
+/// pumping thread is interrupted.
+///
+/// @author huangyuhui
 public final class StreamPump implements Runnable {
 
     private final InputStream inputStream;
     private final Consumer<String> callback;
     private final Charset charset;
 
+    /// Creates a pump that discards all lines as UTF-8.
     public StreamPump(InputStream inputStream) {
         this(inputStream, s -> {});
     }
 
+    /// Creates a UTF-8 pump delivering each line to the callback.
     public StreamPump(InputStream inputStream, Consumer<String> callback) {
-        this.inputStream = inputStream;
-        this.callback = callback;
-        this.charset = StandardCharsets.UTF_8;
+        this(inputStream, callback, StandardCharsets.UTF_8);
     }
 
+    /// Creates a pump decoding with the given charset and delivering each line to the callback.
     public StreamPump(InputStream inputStream, Consumer<String> callback, Charset charset) {
         this.inputStream = inputStream;
         this.callback = callback;
