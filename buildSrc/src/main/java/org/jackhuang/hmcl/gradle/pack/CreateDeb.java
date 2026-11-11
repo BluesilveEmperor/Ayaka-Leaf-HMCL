@@ -26,23 +26,23 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.zip.GZIPOutputStream;
 
-/// Creates a Debian package for the current HMCL channel.
+/// Creates a Debian package for the current AyakaLeafLauncher channel.
 ///
 /// ## Package layout
 ///
 /// The generated `data.tar.gz` contains four installed artifacts:
 ///
-/// - the bundled HMCL shell launcher under `/usr/share/java/hmcl/`
+/// - the bundled AyakaLeafLauncher shell launcher under `/usr/share/java/ayakaleaf-launcher/`
 /// - a channel-specific command under `/usr/bin/`
 /// - a desktop entry under `/usr/share/applications/`
-/// - the HMCL icon under `/usr/share/icons/hicolor/256x256/apps/`
+/// - the AyakaLeafLauncher icon under `/usr/share/icons/hicolor/256x256/apps/`
 ///
 /// ## Channel commands and aliases
 ///
-/// Every package installs a channel-specific executable such as `hmcl-stable`
-/// or `hmcl-beta`. The generic `hmcl` command is intentionally not shipped as a
+/// Every package installs a channel-specific executable such as `ayakaleaf-stable`
+/// or `ayakaleaf-beta`. The generic `ayakaleaf` command is intentionally not shipped as a
 /// plain file. Instead, maintainer scripts register the channel command into
-/// the shared `hmcl` alternatives group so multiple channel packages can
+/// the shared `ayakaleaf` alternatives group so multiple channel packages can
 /// coexist without file conflicts.
 ///
 /// @author Glavo
@@ -86,19 +86,19 @@ public abstract class CreateDeb extends DefaultTask {
     }
 
     private String getLauncherPath() {
-        return "/usr/bin/hmcl-" + getCurrentTypeName();
+        return "/usr/bin/ayakaleaf-" + getCurrentTypeName();
     }
 
     private String getTargetPath() {
-        return "/usr/share/java/hmcl/" + getAppShFile().getAsFile().get().getName();
+        return "/usr/share/java/ayakaleaf-launcher/" + getAppShFile().getAsFile().get().getName();
     }
 
     private String getDesktopFilePath() {
-        return "/usr/share/applications/hmcl-%s.desktop".formatted(getCurrentTypeName());
+        return "/usr/share/applications/ayakaleaf-%s.desktop".formatted(getCurrentTypeName());
     }
 
     private String getIconTargetPath() {
-        return "/usr/share/icons/hicolor/256x256/apps/hmcl-%s.png".formatted(getCurrentTypeName());
+        return "/usr/share/icons/hicolor/256x256/apps/ayakaleaf-%s.png".formatted(getCurrentTypeName());
     }
 
     /// Ensures parent directories exist in the tar stream before child entries are written.
@@ -218,33 +218,33 @@ public abstract class CreateDeb extends DefaultTask {
                 Architecture: all
                 Installed-Size: %d
                 Maintainer: Glavo <zjx001202@gmail.com>
-                Description: Hello Minecraft! Launcher
-                Homepage: https://github.com/HMCL-dev/HMCL
+                Description: AyakaLeaf Launcher - self-hosted Ayakaleaf Pro LaTeX workbench
+                Homepage: https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL
                 """.formatted(getCurrentType().getPackageName(), getVersion().get(), Math.max(installedSize, 1)) + "\n";
     }
 
-    private static final String COMMON_LAUNCHER_PATH = "/usr/bin/hmcl";
+    private static final String COMMON_LAUNCHER_PATH = "/usr/bin/ayakaleaf";
 
-    /// Registers the channel command into the shared `hmcl` alternatives group.
+    /// Registers the channel command into the shared `ayakaleaf` alternatives group.
     private String getPostinst() {
         return """
                 #!/bin/sh
                 set -e
-                
+
                 if [ "$1" = configure ]; then
-                    update-alternatives --install %s hmcl %s %d
+                    update-alternatives --install %s ayakaleaf %s %d
                 fi
                 """.formatted(COMMON_LAUNCHER_PATH, getLauncherPath(), getCurrentType().getAlternativesPriority());
     }
 
-    /// Removes the channel command from the shared `hmcl` alternatives group.
+    /// Removes the channel command from the shared `ayakaleaf` alternatives group.
     private String getPrerm() {
         return """
                 #!/bin/sh
                 set -e
-                
+
                 if [ "$1" = remove ] || [ "$1" = deconfigure ]; then
-                    update-alternatives --remove hmcl %s
+                    update-alternatives --remove ayakaleaf %s
                 fi
                 """.formatted(getLauncherPath());
     }
@@ -277,13 +277,13 @@ public abstract class CreateDeb extends DefaultTask {
                 [Desktop Entry]
                 Type=Application
                 Name=%s
-                Comment=Hello Minecraft! Launcher
+                Comment=AyakaLeaf Launcher - self-hosted Ayakaleaf Pro LaTeX workbench
                 Exec=%s
                 Icon=%s
                 Terminal=false
                 StartupNotify=false
-                Categories=Game;
-                Keywords=mc;minecraft;
+                Categories=Office;Science;
+                Keywords=latex;overleaf;ayakaleaf;
                 StartupWMClass=%s
                 """.formatted(getCurrentType().getDisplayName(), getLauncherPath(), getIconTargetPath(), getLauncherClassName().get());
     }

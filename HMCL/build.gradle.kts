@@ -171,12 +171,11 @@ val createPropertiesFile = tasks.register<WriteProperties>("createPropertiesFile
     property("hmcl.official", providers.of(OfficialBuildValueSource::class) {
         parameters.publicKeyFile.set(layout.projectDirectory.file("src/main/resources/assets/hmcl_signature_publickey.der"))
         parameters.privateKeyLocation.set(providers.environmentVariable("HMCL_SIGNATURE_KEY"))
-        // Pin the official public key independently of the replaceable resource file.
-        // Under HMCL’s license agreement, you **MUST** change the software name or the version number in
-        // a reasonable way to distinguish it from the original version.
-        // You may modify this hash if and only if you have changed the software name or version number
-        // in accordance with the license requirements.
-        parameters.expectedSha256.set("36aadcfde8626b9d4c7a74facb3fdfda47e703c205a673fbe6a56b1d419f8b8e")
+        // Pin the AyakaLeafLauncher public key independently of the replaceable resource file.
+        // AyakaLeafLauncher is a derivative of HMCL under HMCL’s license agreement; the software name
+        // and the version series have been changed (AyakaLeafLauncher, 0.0.x) to distinguish it from
+        // the original version, so pinning a new signing key pair complies with the license terms.
+        parameters.expectedSha256.set("6749f366a0c64f7946833901432f4dc14c32a619c3c8158a8780247dcd0f6482")
     })
 }
 
@@ -190,6 +189,7 @@ val jarPath = tasks.jar.get().archiveFile.get().asFile
 tasks.shadowJar {
     dependsOn(createPropertiesFile)
 
+    archiveBaseName.set("AyakaLeafLauncher")
     archiveClassifier.set(null as String?)
 
     exclude("**/package-info.class")
