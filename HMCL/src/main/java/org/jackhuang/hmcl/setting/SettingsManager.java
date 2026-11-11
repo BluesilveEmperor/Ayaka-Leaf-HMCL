@@ -11,6 +11,7 @@ import org.jackhuang.hmcl.Metadata;
 import org.jackhuang.hmcl.auth.Account;
 import org.jackhuang.hmcl.auth.AccountID;
 import org.jackhuang.hmcl.auth.authlibinjector.AuthlibInjectorServer;
+import org.jackhuang.hmcl.ayakaleaf.crypto.SecretBox;
 import org.jackhuang.hmcl.util.FileSaver;
 import org.jackhuang.hmcl.util.gson.JsonSchema;
 import org.jackhuang.hmcl.util.gson.JsonUtils;
@@ -118,6 +119,18 @@ public final class SettingsManager {
     private static final Path GAME_ACCOUNTS_LOCATION =
             LOCAL_CONFIG_FILES_DIRECTORY.resolve("accounts.json");
 
+    /// The current per-workspace AyakaLeaf settings path.
+    private static final Path AYAKALEAF_SETTINGS_LOCATION =
+            LOCAL_CONFIG_FILES_DIRECTORY.resolve("ayakaleaf-settings.json");
+
+    /// The per-workspace AyakaLeaf secret key path (raw AES-256 key for the SecretBox).
+    private static final Path AYAKALEAF_SECRET_KEY_LOCATION =
+            LOCAL_PRIVATE_DIRECTORY.resolve("ayakaleaf.key");
+
+    /// The per-workspace AyakaLeaf encrypted secrets path.
+    private static final Path AYAKALEAF_PRIVATE_LOCATION =
+            LOCAL_PRIVATE_DIRECTORY.resolve("ayakaleaf-private.json");
+
     /// The shared account metadata path.
     private static final Path USER_GAME_ACCOUNTS_LOCATION =
             USER_CONFIG_FILES_DIRECTORY.resolve("user-accounts.json");
@@ -186,6 +199,14 @@ public final class SettingsManager {
             AccountPrivateData.CURRENT_SCHEMA,
             AccountPrivateData::new);
 
+    /// The detached AyakaLeaf settings file helper.
+    private static final JsonSettingFile<AyakaleafSettings> AYAKALEAF_SETTINGS_FILE = new JsonSettingFile<>(
+            AYAKALEAF_SETTINGS_LOCATION,
+            "AyakaLeaf settings",
+            AyakaleafSettings.class,
+            AyakaleafSettings.CURRENT_SCHEMA,
+            AyakaleafSettings::new);
+
     /// The detached launcher state file helper.
     private static final JsonSettingFile<LauncherState> STATE_FILE = new JsonSettingFile<>(
             STATE_LOCATION,
@@ -235,6 +256,9 @@ public final class SettingsManager {
 
     /// The loaded user state instance.
     private static @UnknownNullability UserState userStateInstance;
+
+    /// The loaded per-workspace AyakaLeaf settings.
+    private static @UnknownNullability AyakaleafSettings ayakaleafSettings;
 
     /// The loaded per-workspace game directory file.
     private static @UnknownNullability GameDirectories localGameDirectories;
@@ -312,6 +336,9 @@ public final class SettingsManager {
     /// Access status for `state/user-state.json`.
     private static SettingFileAccess userStateAccess = SettingFileAccess.READ_WRITE;
 
+    /// Access status for `config/ayakaleaf-settings.json`.
+    private static SettingFileAccess ayakaleafSettingsAccess = SettingFileAccess.READ_WRITE;
+
     /// Returns the loaded per-workspace launcher settings.
     public static LauncherSettings settings() {
         if (launcherSettings == null) {
@@ -342,6 +369,24 @@ public final class SettingsManager {
             throw new IllegalStateException("Launcher state hasn't been loaded");
         }
         return launcherState;
+    }
+
+    /// Returns the loaded per-workspace AyakaLeaf settings.
+    public static AyakaleafSettings ayakaleafSettings() {
+        if (ayakaleafSettings == null) {
+            throw new IllegalStateException("AyakaLeaf settings haven't been loaded");
+        }
+        return ayakaleafSettings;
+    }
+
+    /// Returns the current per-workspace AyakaLeaf settings path.
+    public static Path ayakaleafSettingsLocation() {
+        return AYAKALEAF_SETTINGS_LOCATION;
+    }
+
+    /// Returns the per-workspace AyakaLeaf encrypted secrets path.
+    public static Path ayakaleafPrivateLocation() {
+        return AYAKALEAF_PRIVATE_LOCATION;
     }
 
     /// Returns the loaded per-workspace authlib-injector server list.
@@ -1111,6 +1156,8 @@ public final class SettingsManager {
                 loadGameAccountsWithResult(migratedDetachedSettings.accountMigration());
         gameAccountsAccess = loadedGameAccounts.access();
 
+        ayakaleafSettingsAccess = loadAyakaleafSettings();
+
         if (Files.exists(Metadata.HMCL_LOCAL_HOME)) {
             checkWritable(Metadata.HMCL_LOCAL_HOME);
         }
@@ -1132,6 +1179,33 @@ public final class SettingsManager {
                 FileSaver.save(SETTINGS_LOCATION, launcherSettings.toJson());
             });
         }
+    }
+
+    /// Loads the per-workspace AyakaLeaf settings and binds the encrypted secret store.
+    ///
+    /// Secret-loading failures are logged and degrade to an unbound secret store rather
+    /// than aborting startup, so the rest of the launcher remains usable.
+    ///
+    /// @return the AyakaLeaf settings file access status
+    private static SettingFileAccess loadAyakaleafSettings() throws IOException {
+        if (ayakaleafSettings != null) {
+            throw new IllegalStateException("AyakaLeaf settings are already loaded");
+        }
+
+        JsonSettingFile.LoadResult<AyakaleafSettings> result = AYAKALEAF_SETTINGS_FILE.load(null);
+        ayakaleafSettings = result.value();
+
+        try {
+            SecretBox secretBox = SecretBox.loadOrCreate(AYAKALEAF_SECRET_KEY_LOCATION);
+            ayakaleafSettings.attachSecrets(secretBox, AYAKALEAF_PRIVATE_LOCATION);
+        } catch (IOException | IllegalStateException e) {
+            LOG.warning("Failed to load AyakaLeaf secrets from " + AYAKALEAF_PRIVATE_LOCATION, e);
+        }
+
+        if (ayakaleafSettings.isSavable()) {
+            AYAKALEAF_SETTINGS_FILE.installAutoSave(ayakaleafSettings);
+        }
+        return result.access();
     }
 
     /// Loads the current per-workspace settings or migrates a legacy config when needed.
