@@ -72,6 +72,12 @@ language-subtag-registry
 /.hmcl.json
 /.hmcl/
 
+# ayakaleaf runtime data
+/runtime/
+/runtime*.7z
+/backups/
+/data/
+
 # AI
 /.gemini/
 !/.gemini/config.yaml
