@@ -6,8 +6,6 @@ import com.google.gson.*;
 import com.google.gson.annotations.JsonAdapter;
 import com.google.gson.annotations.SerializedName;
 import javafx.beans.property.*;
-import javafx.collections.FXCollections;
-import javafx.collections.ObservableSet;
 import org.jackhuang.hmcl.util.gson.JsonSchema;
 import org.jackhuang.hmcl.util.gson.JsonSerializable;
 import org.jackhuang.hmcl.util.gson.JsonUtils;
@@ -15,7 +13,7 @@ import org.jackhuang.hmcl.util.gson.ObservableSetting;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.*;
+import java.util.Objects;
 
 /// Stores launcher settings shared by all workspaces for the current user.
 @NotNullByDefault
@@ -105,15 +103,6 @@ public final class UserSettings extends ObservableSetting implements JsonSchemaS
         return logRetention;
     }
 
-    /// Whether offline accounts are enabled for this user.
-    @SerializedName("enableOfflineAccount")
-    private final BooleanProperty enableOfflineAccount = new SimpleBooleanProperty(false);
-
-    /// Returns the offline account enablement property.
-    public BooleanProperty enableOfflineAccountProperty() {
-        return enableOfflineAccount;
-    }
-
     /// The JavaFX font antialiasing mode override.
     @SerializedName("fontAntiAliasing")
     private final StringProperty fontAntiAliasing = new SimpleStringProperty();
@@ -121,24 +110,6 @@ public final class UserSettings extends ObservableSetting implements JsonSchemaS
     /// Returns the JavaFX font antialiasing mode override property.
     public StringProperty fontAntiAliasingProperty() {
         return fontAntiAliasing;
-    }
-
-    /// User-added Java executable paths.
-    @SerializedName("userJava")
-    private final ObservableSet<String> userJava = FXCollections.observableSet(new LinkedHashSet<>());
-
-    /// Returns user-added Java executable paths.
-    public ObservableSet<String> getUserJava() {
-        return userJava;
-    }
-
-    /// Disabled Java executable paths.
-    @SerializedName("disabledJava")
-    private final ObservableSet<String> disabledJava = FXCollections.observableSet(new LinkedHashSet<>());
-
-    /// Returns disabled Java executable paths.
-    public ObservableSet<String> getDisabledJava() {
-        return disabledJava;
     }
 
     /// Gson adapter for observable user settings.

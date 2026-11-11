@@ -8,7 +8,7 @@ import javafx.application.Platform;
 import org.jackhuang.hmcl.EntryPoint;
 import org.jackhuang.hmcl.Main;
 import org.jackhuang.hmcl.Metadata;
-import org.jackhuang.hmcl.java.JavaRuntime;
+import org.jackhuang.hmcl.util.platform.JavaRuntime;
 import org.jackhuang.hmcl.setting.SettingsManager;
 import org.jackhuang.hmcl.task.Task;
 import org.jackhuang.hmcl.task.Schedulers;
@@ -173,8 +173,13 @@ public final class UpdateHandler {
     }
 
     public static void startJava(Path jar, String... appArgs) throws IOException {
+        Path javaBinary = JavaRuntime.getCurrentBinary();
+        if (javaBinary == null) {
+            throw new IOException("Failed to locate the current java executable");
+        }
+
         List<String> commandline = new ArrayList<>();
-        commandline.add(JavaRuntime.getDefault().getBinary().toString());
+        commandline.add(javaBinary.toString());
 
         try {
             for (String inputArgument : ManagementFactory.getRuntimeMXBean().getInputArguments()) {

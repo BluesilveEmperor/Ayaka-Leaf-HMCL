@@ -313,12 +313,7 @@ public class PersonalizationPage extends StackPane {
         String defaultPackId = "com.example.hmcl.theme-pack." + UUIDs.toCompactString(UUIDs.generateV7(exportTimestamp));
         String defaultPackName = LocalDateTime.ofInstant(exportTimestamp, ZoneId.systemDefault()).format(EXPORTED_THEME_NAME_FORMATTER);
 
-        String accountName = null;
-        {
-            var currentAccount = Accounts.getSelectedAccount();
-            if (currentAccount != null) accountName = currentAccount.getProfileName();
-        }
-        if (StringUtils.isBlank(accountName)) accountName = System.getProperty("user.name").trim();
+        String accountName = System.getProperty("user.name").trim();
         String defaultAuthorName = StringUtils.isBlank(accountName) ? "Unknown" : accountName;
 
         PromptDialogPane.Builder.StringQuestion packNameQuestion = new PromptDialogPane.Builder.StringQuestion(

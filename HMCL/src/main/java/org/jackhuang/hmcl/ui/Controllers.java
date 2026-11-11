@@ -21,44 +21,36 @@ import javafx.stage.*;
 import javafx.util.Duration;
 import org.jackhuang.hmcl.Launcher;
 import org.jackhuang.hmcl.Metadata;
-import org.jackhuang.hmcl.game.GameInstanceID;
-import org.jackhuang.hmcl.game.HMCLGameRepository;
-import org.jackhuang.hmcl.game.LauncherHelper;
-import org.jackhuang.hmcl.game.ModpackHelper;
-import org.jackhuang.hmcl.java.JavaManager;
-import org.jackhuang.hmcl.java.JavaRuntime;
-import org.jackhuang.hmcl.modpack.Modpack;
-import org.jackhuang.hmcl.setting.*;
+import org.jackhuang.hmcl.setting.SettingsManager;
+import org.jackhuang.hmcl.setting.StyleSheets;
+import org.jackhuang.hmcl.setting.UserState;
 import org.jackhuang.hmcl.task.Schedulers;
 import org.jackhuang.hmcl.task.Task;
 import org.jackhuang.hmcl.task.TaskExecutor;
-import org.jackhuang.hmcl.ui.account.AccountListPage;
+import org.jackhuang.hmcl.ui.ayaka.AccountCenterPage;
+import org.jackhuang.hmcl.ui.ayaka.BackupPage;
+import org.jackhuang.hmcl.ui.ayaka.CollabPage;
+import org.jackhuang.hmcl.ui.ayaka.ImageManagementPage;
 import org.jackhuang.hmcl.ui.animation.ContainerAnimations;
 import org.jackhuang.hmcl.ui.construct.*;
 import org.jackhuang.hmcl.ui.construct.MessageDialogPane.MessageType;
 import org.jackhuang.hmcl.ui.decorator.Decorator;
-import org.jackhuang.hmcl.ui.download.DownloadPage;
 import org.jackhuang.hmcl.ui.main.LauncherSettingsPage;
 import org.jackhuang.hmcl.ui.main.RootPage;
-import org.jackhuang.hmcl.ui.terracotta.TerracottaPage;
-import org.jackhuang.hmcl.ui.instances.GameListPage;
-import org.jackhuang.hmcl.ui.instances.GameInstancePage;
-import org.jackhuang.hmcl.ui.instances.Instances;
 import org.jackhuang.hmcl.upgrade.IntegrityChecker;
-import org.jackhuang.hmcl.upgrade.UpdateChecker;
 import org.jackhuang.hmcl.util.*;
 import org.jackhuang.hmcl.util.function.ExceptionalRunnable;
 import org.jackhuang.hmcl.util.i18n.I18n;
 import org.jackhuang.hmcl.util.i18n.SupportedLocale;
 import org.jackhuang.hmcl.util.io.FileUtils;
 import org.jackhuang.hmcl.util.platform.Architecture;
+import org.jackhuang.hmcl.util.platform.JavaRuntime;
 import org.jackhuang.hmcl.util.platform.OperatingSystem;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.net.URI;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
@@ -66,7 +58,6 @@ import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
 import static org.jackhuang.hmcl.setting.SettingsManager.settings;
-import static org.jackhuang.hmcl.setting.SettingsManager.getAuthlibInjectorServers;
 import static org.jackhuang.hmcl.setting.SettingsManager.state;
 import static org.jackhuang.hmcl.setting.SettingsManager.userState;
 import static org.jackhuang.hmcl.util.i18n.I18n.i18n;
@@ -134,49 +125,6 @@ public final class Controllers {
         return currentDecorator == null ? null : currentDecorator.getStage();
     }
 
-    /// The cached game-instance page.
-    private static @Nullable GameInstancePage gameInstancePage;
-
-    /// Creates and attaches the game-instance page for a layout pulse unless already cached.
-    @FXThread
-    public static void prepareGameInstancePage() {
-        if (gameInstancePage == null) {
-            LOG.info("Preparing game instance page");
-            gameInstancePage = getDecorator().prewarmPage(new GameInstancePage());
-        }
-    }
-
-    /// Returns the cached game-instance page, creating it if necessary.
-    @FXThread
-    public static GameInstancePage getGameInstancePage() {
-        if (gameInstancePage == null) {
-            gameInstancePage = new GameInstancePage();
-        }
-        return gameInstancePage;
-    }
-
-    /// The cached game-list page.
-    private static @Nullable GameListPage gameListPage;
-
-    /// Creates and attaches the game-list page for a layout pulse unless already cached.
-    @FXThread
-    public static void prepareGameListPage() {
-        if (gameListPage == null) {
-            LOG.info("Preparing game list page");
-            gameListPage = getDecorator().prewarmPage(new GameListPage());
-        }
-    }
-
-    /// Returns the cached game-list page, creating it if necessary.
-    @FXThread
-    public static GameListPage getGameListPage() {
-        if (gameListPage == null) {
-            gameListPage = new GameListPage();
-        }
-        return gameListPage;
-    }
-
-
     /// The cached root page.
     private static @Nullable RootPage rootPage;
 
@@ -210,52 +158,52 @@ public final class Controllers {
         return settingsPage;
     }
 
-    /// The cached account page with shared account bindings.
-    private static @Nullable AccountListPage accountListPage;
+    /// The cached account-center page.
+    private static @Nullable AccountCenterPage accountCenterPage;
 
-    /// Returns the cached account page, creating it if necessary.
+    /// Returns the cached account-center page, creating it if necessary.
     @FXThread
-    public static AccountListPage getAccountListPage() {
-        if (accountListPage == null) {
-            accountListPage = new AccountListPage();
-            accountListPage.selectedAccountProperty().bindBidirectional(Accounts.selectedAccountProperty());
-            accountListPage.accountsProperty().bindContent(Accounts.getAccounts());
-            accountListPage.authServersProperty().bindContentBidirectional(getAuthlibInjectorServers());
+    public static AccountCenterPage getAccountCenterPage() {
+        if (accountCenterPage == null) {
+            accountCenterPage = new AccountCenterPage();
         }
-        return accountListPage;
+        return accountCenterPage;
     }
 
-    /// The cached download page.
-    private static @Nullable DownloadPage downloadPage;
+    /// The cached image-management page.
+    private static @Nullable ImageManagementPage imageManagementPage;
 
-    /// Creates and attaches the download page for a layout pulse unless already cached.
+    /// Returns the cached image-management page, creating it if necessary.
     @FXThread
-    public static void prepareDownloadPage() {
-        if (downloadPage == null) {
-            LOG.info("Preparing download page");
-            downloadPage = getDecorator().prewarmPage(new DownloadPage());
+    public static ImageManagementPage getImageManagementPage() {
+        if (imageManagementPage == null) {
+            imageManagementPage = new ImageManagementPage();
         }
+        return imageManagementPage;
     }
 
-    /// Returns the cached download page, creating it if necessary.
+    /// The cached backup page.
+    private static @Nullable BackupPage backupPage;
+
+    /// Returns the cached backup page, creating it if necessary.
     @FXThread
-    public static DownloadPage getDownloadPage() {
-        if (downloadPage == null) {
-            downloadPage = new DownloadPage();
+    public static BackupPage getBackupPage() {
+        if (backupPage == null) {
+            backupPage = new BackupPage();
         }
-        return downloadPage;
+        return backupPage;
     }
 
-    /// The cached Terracotta page.
-    private static @Nullable TerracottaPage terracottaPage;
+    /// The cached collaboration page.
+    private static @Nullable CollabPage collabPage;
 
-    /// Returns the cached Terracotta page, creating it if necessary.
+    /// Returns the cached collaboration page, creating it if necessary.
     @FXThread
-    public static Node getTerracottaPage() {
-        if (terracottaPage == null) {
-            terracottaPage = new TerracottaPage();
+    public static CollabPage getCollabPage() {
+        if (collabPage == null) {
+            collabPage = new CollabPage();
         }
-        return terracottaPage;
+        return collabPage;
     }
 
     /// Returns the initialized main-window decorator.
@@ -311,27 +259,13 @@ public final class Controllers {
 
         decorator = new Decorator(getRootPage(), Controllers::configureMainStage);
         Scene mainScene = decorator.attachStage(stage);
-        getRootPage().getMainPage().showUpdateProperty().bind(UpdateChecker.checkingUpdateProperty().not().and(UpdateChecker.outdatedProperty()));
-        getRootPage().getMainPage().showUpdateDialogProperty().bind(
-                decorator.backableProperty().not()
-                        .and(getRootPage().getMainPage().showUpdateProperty())
-                        .and(settings().disableAutoShowUpdateDialogProperty().not())
-        );
-
-        if (settings().commonDirectoryTypeProperty().get() == EnumCommonDirectory.CUSTOM &&
-                !FileUtils.canCreateDirectory(settings().getResolvedCommonDirectory())) {
-            settings().commonDirectoryTypeProperty().set(EnumCommonDirectory.DEFAULT);
-            dialog(i18n("launcher.cache_directory.invalid"));
-        }
-
-        Lang.thread(JavaManager::initialize, "Search Java", true);
 
         StyleSheets.init(mainScene);
 
         if (!Architecture.SYSTEM_ARCH.isX86() && SettingsManager.userState().platformPromptVersionProperty().get() < 1) {
             Runnable continueAction = () -> {
-                UserState userState = userState();
-                userState.platformPromptVersionProperty().set(1);
+                UserState currentUserState = userState();
+                currentUserState.platformPromptVersionProperty().set(1);
             };
 
             if (OperatingSystem.CURRENT_OS == OperatingSystem.MACOS && Architecture.SYSTEM_ARCH == Architecture.ARM64) {
@@ -396,8 +330,8 @@ public final class Controllers {
             JFXButton yesButton = new JFXButton(i18n("launcher.agreement.accept"));
             yesButton.getStyleClass().add("dialog-accept");
             yesButton.setOnAction(e -> {
-                UserState userState = userState();
-                userState.agreementVersionProperty().set(1);
+                UserState currentUserState = userState();
+                currentUserState.agreementVersionProperty().set(1);
                 agreementPane.fireEvent(new DialogCloseEvent());
             });
             JFXButton noButton = new JFXButton(i18n("launcher.agreement.decline"));
@@ -453,40 +387,6 @@ public final class Controllers {
                         }, updateShowTips);
                     }, updateShowTips);
         }
-
-        tryInstallBundledModpack(GameDirectoryManager.getSelectedRepository());
-    }
-
-    /// Installs the package found by [Metadata#findBundledModpackFile()] asynchronously, if present.
-    ///
-    /// Shows progress without a cancel action and attempts to delete the package after success.
-    /// Failures are logged; a retained package may be retried at the next startup.
-    private static void tryInstallBundledModpack(HMCLGameRepository repository) {
-        @Nullable Path modpackFile = Metadata.findBundledModpackFile();
-        if (modpackFile == null) {
-            return;
-        }
-
-        LOG.info("Found bundled modpack at " + modpackFile + "; starting automatic install");
-
-        Controllers.taskDialog(
-                Task.composeAsync(Schedulers.io(), () -> {
-                            Modpack modpack = ModpackHelper.readModpackManifest(modpackFile);
-                            return ModpackHelper.getInstallTask(
-                                    repository, modpackFile, new GameInstanceID(modpack.getName()), modpack, null);
-                        })
-                        .whenComplete(Schedulers.javafx(), (ignored, exception) -> {
-                            if (exception != null) {
-                                LOG.warning("Failed to install bundled modpack", exception);
-                                return;
-                            }
-                            try {
-                                Files.deleteIfExists(modpackFile);
-                            } catch (IOException e) {
-                                LOG.warning("Failed to delete bundled modpack: " + modpackFile, e);
-                            }
-                        }), i18n("modpack.installing"), TaskCancellationAction.NO_CANCEL
-        );
     }
 
     /// Shows the content in the main-window dialog stack without waiting for it to close.
@@ -735,10 +635,6 @@ public final class Controllers {
                     Controllers.getSettingsPage().showFeedback();
                     Controllers.navigate(Controllers.getSettingsPage());
                     break;
-                case "hmcl://game/launch":
-                    var repository = GameDirectoryManager.getSelectedRepository();
-                    Instances.launch(repository.getSelectedInstance(), LauncherHelper::setKeep);
-                    break;
             }
         } else {
             FXUtils.openLink(href);
@@ -776,12 +672,11 @@ public final class Controllers {
     public static void shutdown() {
         onApplicationStop();
         rootPage = null;
-        gameInstancePage = null;
-        gameListPage = null;
-        downloadPage = null;
-        accountListPage = null;
+        accountCenterPage = null;
+        imageManagementPage = null;
+        backupPage = null;
+        collabPage = null;
         settingsPage = null;
-        terracottaPage = null;
         decorator = null;
 
         FXUtils.shutdown();

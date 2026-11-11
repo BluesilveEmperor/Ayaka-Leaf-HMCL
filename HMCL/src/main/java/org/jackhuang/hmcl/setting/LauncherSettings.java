@@ -17,19 +17,15 @@ import org.hildan.fxgson.creators.ObservableListCreator;
 import org.hildan.fxgson.creators.ObservableMapCreator;
 import org.hildan.fxgson.creators.ObservableSetCreator;
 import org.hildan.fxgson.factories.JavaFxPropertyTypeAdapterFactory;
-import org.jackhuang.hmcl.Metadata;
-import org.jackhuang.hmcl.auth.AccountID;
-import org.jackhuang.hmcl.game.GameInstanceID;
-import org.jackhuang.hmcl.java.JavaRuntime;
 import org.jackhuang.hmcl.theme.BackgroundLoadPolicy;
 import org.jackhuang.hmcl.theme.BuiltinBackground;
 import org.jackhuang.hmcl.theme.NetworkBackgroundImageCachePolicy;
 import org.jackhuang.hmcl.theme.ThemeColor;
 import org.jackhuang.hmcl.theme.ThemeReference;
 import org.jackhuang.hmcl.ui.FXUtils;
-import org.jackhuang.hmcl.util.StringUtils;
 import org.jackhuang.hmcl.util.gson.*;
 import org.jackhuang.hmcl.util.i18n.SupportedLocale;
+import org.jackhuang.hmcl.util.platform.JavaRuntime;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
@@ -48,15 +44,6 @@ public final class LauncherSettings extends ObservableSetting implements JsonSch
 
     /// The JSON schema supported by this launcher settings class.
     public static final JsonSchema CURRENT_SCHEMA = new JsonSchema("launcher-settings", new JsonSchema.Version(1, 0, 0));
-
-    /// The JSON property name for the default game setting preset ID.
-    static final String PROPERTY_DEFAULT_GAME_SETTINGS_PRESET = "defaultGameSettingsPreset";
-
-    /// The JSON property name for the selected game directory ID.
-    static final String PROPERTY_SELECTED_GAME_DIRECTORY = "selectedGameDirectory";
-
-    /// The JSON property name for selected instance IDs keyed by game directory ID.
-    static final String PROPERTY_SELECTED_INSTANCE = "selectedInstance";
 
     /// Default launcher theme used when no stored theme reference is available.
     public static final ThemeReference DEFAULT_THEME_REFERENCE = new ThemeReference("hmcl.default", null);
@@ -202,41 +189,6 @@ public final class LauncherSettings extends ObservableSetting implements JsonSch
     /// Returns the April Fools disable property.
     public BooleanProperty disableAprilFoolsProperty() {
         return disableAprilFools;
-    }
-
-    /// The common Minecraft directory selection mode.
-    @SerializedName("commonDirectoryType")
-    private final ObjectProperty<EnumCommonDirectory> commonDirectoryType = new RawPreservingObjectProperty<>(EnumCommonDirectory.DEFAULT);
-
-    /// Returns the common Minecraft directory selection mode property.
-    public ObjectProperty<EnumCommonDirectory> commonDirectoryTypeProperty() {
-        return commonDirectoryType;
-    }
-
-    /// The custom common Minecraft directory path.
-    @SerializedName("commonDirectory")
-    private final StringProperty commonDirectory = new SimpleStringProperty();
-
-    /// Returns the custom common Minecraft directory property.
-    public StringProperty commonDirectoryProperty() {
-        return commonDirectory;
-    }
-
-    /// Returns the default common Minecraft directory path.
-    public static String getDefaultCommonDirectory() {
-        return Metadata.MINECRAFT_DIRECTORY.toString();
-    }
-
-    /// Resolves the effective common Minecraft directory from the current directory settings.
-    ///
-    /// @return the effective directory path, or `null` when the configured mode is not recognized
-    public String getResolvedCommonDirectory() {
-        EnumCommonDirectory type = commonDirectoryType.get();
-        String customPath = commonDirectory.get();
-
-        return type == EnumCommonDirectory.CUSTOM && StringUtils.isNotBlank(customPath)
-                ? customPath
-                : getDefaultCommonDirectory();
     }
 
     /// The maximum number of log lines kept in log views.
@@ -499,33 +451,6 @@ public final class LauncherSettings extends ObservableSetting implements JsonSch
         return downloadThreads;
     }
 
-    /// The selected game version list download source.
-    @SerializedName("versionListSource")
-    private final ObjectProperty<DownloadSource> versionListSource = new RawPreservingObjectProperty<>(DownloadSource.DEFAULT);
-
-    /// Returns the selected game version list download source property.
-    public ObjectProperty<DownloadSource> versionListSourceProperty() {
-        return versionListSource;
-    }
-
-    /// The selected file download source.
-    @SerializedName("fileDownloadSource")
-    private final ObjectProperty<DownloadSource> fileDownloadSource = new RawPreservingObjectProperty<>(DownloadSource.DEFAULT);
-
-    /// Returns the selected file download source property.
-    public ObjectProperty<DownloadSource> fileDownloadSourceProperty() {
-        return fileDownloadSource;
-    }
-
-    /// The selected default add-on source ID.
-    @SerializedName("defaultAddonSource")
-    private final StringProperty defaultAddonSource = new SimpleStringProperty("modrinth");
-
-    /// Returns the selected default add-on source ID property.
-    public StringProperty defaultAddonSourceProperty() {
-        return defaultAddonSource;
-    }
-
     /// Whether proxy authentication is enabled.
     @SerializedName("hasProxyAuth")
     private final BooleanProperty hasProxyAuth = new SimpleBooleanProperty();
@@ -578,86 +503,6 @@ public final class LauncherSettings extends ObservableSetting implements JsonSch
     /// Returns the proxy authentication password property.
     public StringProperty proxyPasswordProperty() {
         return proxyPassword;
-    }
-
-    /// The selected game directory ID.
-    ///
-    /// This field is owned by [GameDirectoryManager]. Code outside [GameDirectoryManager] should not modify it directly.
-    @SerializedName(PROPERTY_SELECTED_GAME_DIRECTORY)
-    private final ObjectProperty<@Nullable GameDirectoryID> selectedGameDirectory =
-            new SimpleObjectProperty<>(this, PROPERTY_SELECTED_GAME_DIRECTORY);
-
-    /// Returns the selected game directory ID property.
-    ///
-    /// This property is exposed for persistence and [GameDirectoryManager] integration. Code outside [GameDirectoryManager]
-    /// should use `GameDirectoryManager.setSelectedGameDirectory` instead of modifying this property directly.
-    public ObjectProperty<@Nullable GameDirectoryID> selectedGameDirectoryProperty() {
-        return selectedGameDirectory;
-    }
-
-    /// The default game setting preset ID.
-    @SerializedName(PROPERTY_DEFAULT_GAME_SETTINGS_PRESET)
-    private final ObjectProperty<@Nullable GameSettingsPresetID> defaultGameSettingsPreset =
-            new SimpleObjectProperty<>(this, PROPERTY_DEFAULT_GAME_SETTINGS_PRESET);
-
-    /// Returns the default game setting preset ID property.
-    public ObjectProperty<@Nullable GameSettingsPresetID> defaultGameSettingsPresetProperty() {
-        return defaultGameSettingsPreset;
-    }
-
-    /// Selected instance IDs keyed by game directory ID.
-    ///
-    /// This field is owned by [GameDirectoryManager]. Code outside [GameDirectoryManager] should not modify it directly.
-    @SerializedName(PROPERTY_SELECTED_INSTANCE)
-    private final ObservableMap<GameDirectoryID, GameInstanceID> selectedInstance = FXCollections.observableHashMap();
-
-    /// Returns selected instance IDs keyed by game directory ID.
-    ///
-    /// The map stores persisted selected instance values by game directory ID.
-    public ObservableMap<GameDirectoryID, GameInstanceID> getSelectedInstance() {
-        return selectedInstance;
-    }
-
-    /// Returns the selected instance ID for the given game directory ID.
-    ///
-    /// The value is loaded by the game repository for the matching game directory.
-    public @Nullable GameInstanceID getSelectedInstance(@Nullable GameDirectoryID gameDirectoryId) {
-        return gameDirectoryId != null ? selectedInstance.get(gameDirectoryId) : null;
-    }
-
-    /// Sets the selected instance ID for the given game directory ID.
-    ///
-    /// Blank values remove the persisted selected instance entry.
-    public void setSelectedInstance(@Nullable GameDirectoryID gameDirectoryId, @Nullable GameInstanceID selectedInstance) {
-        if (gameDirectoryId == null) {
-            return;
-        }
-
-        if (selectedInstance != null) {
-            this.selectedInstance.put(gameDirectoryId, selectedInstance);
-        } else {
-            this.selectedInstance.remove(gameDirectoryId);
-        }
-    }
-
-    // Accounts
-
-    /// The preferred login type to use when the user wants to add an account.
-    @SerializedName("preferredLoginType")
-    private final StringProperty preferredLoginType = new SimpleStringProperty();
-
-    /// Returns the preferred login type property.
-    public StringProperty preferredLoginTypeProperty() {
-        return preferredLoginType;
-    }
-
-    /// The selected account reference.
-    @SerializedName("selectedAccount")
-    private final ObjectProperty<@Nullable AccountID> selectedAccount = new SimpleObjectProperty<>();
-
-    /// Returns the selected account reference property.
-    public ObjectProperty<@Nullable AccountID> selectedAccountProperty() {
-        return selectedAccount;
     }
 
     /// JSON adapter for [LauncherSettings].
