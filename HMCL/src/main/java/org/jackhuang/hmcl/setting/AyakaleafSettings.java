@@ -50,15 +50,6 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
     public static final JsonSchema CURRENT_SCHEMA =
             new JsonSchema("ayakaleaf-settings", new JsonSchema.Version(1, 0, 0));
 
-    /// The registration mode allowing anyone to register.
-    public static final String REGISTRATION_OPEN = "OPEN";
-
-    /// The registration mode restricting registration to specific email domains.
-    public static final String REGISTRATION_DOMAIN_LIST = "DOMAIN_LIST";
-
-    /// The registration mode disabling public registration.
-    public static final String REGISTRATION_CLOSED = "CLOSED";
-
     /// Source of randomness for auto-generated secrets.
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -514,6 +505,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
         return registrationMode;
     }
 
+    /// Returns the registration mode: `OPEN`, `DOMAIN_LIST` or `CLOSED`.
+    @Override
+    public String getRegistrationMode() {
+        return registrationMode.get();
+    }
+
     /// The comma-separated email domain whitelist used when the registration mode is `DOMAIN_LIST`.
     @SerializedName("registrationDomains")
     private final StringProperty registrationDomains = new SimpleStringProperty("");
@@ -521,6 +518,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
     /// Returns the registration domains property.
     public StringProperty registrationDomainsProperty() {
         return registrationDomains;
+    }
+
+    /// Returns the email domain whitelist used when the registration mode is `DOMAIN_LIST`.
+    @Override
+    public String getRegistrationDomains() {
+        return registrationDomains.get();
     }
 
     /// Whether the Git-Bridge container is deployed alongside Overleaf.
@@ -547,6 +550,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
         return enableAi;
     }
 
+    /// Returns whether the AI assistant feature is enabled.
+    @Override
+    public boolean isAiEnabled() {
+        return enableAi.get();
+    }
+
     /// The AI provider base URL.
     @SerializedName("aiBaseUrl")
     private final StringProperty aiBaseUrl = new SimpleStringProperty("");
@@ -554,6 +563,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
     /// Returns the AI base URL property.
     public StringProperty aiBaseUrlProperty() {
         return aiBaseUrl;
+    }
+
+    /// Returns the AI provider base URL, or an empty string when unset.
+    @Override
+    public String getAiBaseUrl() {
+        return aiBaseUrl.get();
     }
 
     /// The AI chat model identifier.
@@ -565,6 +580,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
         return aiModel;
     }
 
+    /// Returns the AI chat model identifier, or an empty string when unset.
+    @Override
+    public String getAiModel() {
+        return aiModel.get();
+    }
+
     /// The AI image model identifier.
     @SerializedName("aiImageModel")
     private final StringProperty aiImageModel = new SimpleStringProperty("");
@@ -572,6 +593,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
     /// Returns the AI image model property.
     public StringProperty aiImageModelProperty() {
         return aiImageModel;
+    }
+
+    /// Returns the AI image model identifier, or an empty string when unset.
+    @Override
+    public String getAiImageModel() {
+        return aiImageModel.get();
     }
 
     /// The AI PDF model identifier.
@@ -583,6 +610,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
         return aiPdfModel;
     }
 
+    /// Returns the AI PDF model identifier, or an empty string when unset.
+    @Override
+    public String getAiPdfModel() {
+        return aiPdfModel.get();
+    }
+
     /// The per-user monthly AI token quota; `0` keeps the server default.
     @SerializedName("aiTokenQuota")
     private final IntegerProperty aiTokenQuota = new SimpleIntegerProperty(0);
@@ -590,6 +623,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
     /// Returns the AI token quota property.
     public IntegerProperty aiTokenQuotaProperty() {
         return aiTokenQuota;
+    }
+
+    /// Returns the per-user AI token quota; `0` keeps the server default.
+    @Override
+    public int getAiTokenQuota() {
+        return aiTokenQuota.get();
     }
 
     /// Whether the template gallery is enabled.
@@ -601,6 +640,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
         return enableTemplateGallery;
     }
 
+    /// Returns whether the template gallery is enabled.
+    @Override
+    public boolean isTemplateGalleryEnabled() {
+        return enableTemplateGallery.get();
+    }
+
     /// The Overleaf user id owning the published templates.
     @SerializedName("templatesUserId")
     private final StringProperty templatesUserId = new SimpleStringProperty("");
@@ -608,6 +653,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
     /// Returns the templates user id property.
     public StringProperty templatesUserIdProperty() {
         return templatesUserId;
+    }
+
+    /// Returns the Overleaf user id owning the published templates.
+    @Override
+    public String getTemplatesUserId() {
+        return templatesUserId.get();
     }
 
     /// The comma-separated template gallery categories.
@@ -619,6 +670,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
         return templateCategories;
     }
 
+    /// Returns the comma-separated template gallery categories.
+    @Override
+    public String getTemplateCategories() {
+        return templateCategories.get();
+    }
+
     /// Whether GitHub code sync is enabled.
     @SerializedName("enableGithubSync")
     private final BooleanProperty enableGithubSync = new SimpleBooleanProperty(false);
@@ -626,6 +683,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
     /// Returns the GitHub sync enablement property.
     public BooleanProperty enableGithubSyncProperty() {
         return enableGithubSync;
+    }
+
+    /// Returns whether GitHub code sync is enabled.
+    @Override
+    public boolean isGithubSyncEnabled() {
+        return enableGithubSync.get();
     }
 
     /// The GitHub Enterprise sync URL override.
@@ -637,6 +700,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
         return githubSyncUrl;
     }
 
+    /// Returns the GitHub sync URL override.
+    @Override
+    public String getGithubSyncUrl() {
+        return githubSyncUrl.get();
+    }
+
     /// Whether GitLab code sync is enabled.
     @SerializedName("enableGitlabSync")
     private final BooleanProperty enableGitlabSync = new SimpleBooleanProperty(false);
@@ -644,6 +713,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
     /// Returns the GitLab sync enablement property.
     public BooleanProperty enableGitlabSyncProperty() {
         return enableGitlabSync;
+    }
+
+    /// Returns whether GitLab code sync is enabled.
+    @Override
+    public boolean isGitlabSyncEnabled() {
+        return enableGitlabSync.get();
     }
 
     /// The GitLab sync URL override.
@@ -655,6 +730,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
         return gitlabSyncUrl;
     }
 
+    /// Returns the GitLab sync URL override.
+    @Override
+    public String getGitlabSyncUrl() {
+        return gitlabSyncUrl.get();
+    }
+
     /// Whether Gitea code sync is enabled.
     @SerializedName("enableGiteaSync")
     private final BooleanProperty enableGiteaSync = new SimpleBooleanProperty(false);
@@ -662,6 +743,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
     /// Returns the Gitea sync enablement property.
     public BooleanProperty enableGiteaSyncProperty() {
         return enableGiteaSync;
+    }
+
+    /// Returns whether Gitea code sync is enabled.
+    @Override
+    public boolean isGiteaSyncEnabled() {
+        return enableGiteaSync.get();
     }
 
     /// The Gitea sync URL override.
@@ -673,6 +760,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
         return giteaSyncUrl;
     }
 
+    /// Returns the Gitea sync URL override.
+    @Override
+    public String getGiteaSyncUrl() {
+        return giteaSyncUrl.get();
+    }
+
     /// Whether Zotero bibliography integration is enabled.
     @SerializedName("enableZotero")
     private final BooleanProperty enableZotero = new SimpleBooleanProperty(false);
@@ -680,6 +773,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
     /// Returns the Zotero enablement property.
     public BooleanProperty enableZoteroProperty() {
         return enableZotero;
+    }
+
+    /// Returns whether Zotero bibliography integration is enabled.
+    @Override
+    public boolean isZoteroEnabled() {
+        return enableZotero.get();
     }
 
     /// Whether Mendeley bibliography integration is enabled.
@@ -691,6 +790,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
         return enableMendeley;
     }
 
+    /// Returns whether Mendeley bibliography integration is enabled.
+    @Override
+    public boolean isMendeleyEnabled() {
+        return enableMendeley.get();
+    }
+
     /// Whether reCAPTCHA registration protection is enabled.
     @SerializedName("enableRecaptcha")
     private final BooleanProperty enableRecaptcha = new SimpleBooleanProperty(false);
@@ -698,6 +803,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
     /// Returns the reCAPTCHA enablement property.
     public BooleanProperty enableRecaptchaProperty() {
         return enableRecaptcha;
+    }
+
+    /// Returns whether reCAPTCHA registration protection is enabled.
+    @Override
+    public boolean isRecaptchaEnabled() {
+        return enableRecaptcha.get();
     }
 
     /// The reCAPTCHA site key.
@@ -709,6 +820,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
         return recaptchaSiteKey;
     }
 
+    /// Returns the reCAPTCHA site key.
+    @Override
+    public String getRecaptchaSiteKey() {
+        return recaptchaSiteKey.get();
+    }
+
     /// Whether the Have-I-Been-Pwned password check is enabled.
     @SerializedName("enableHibp")
     private final BooleanProperty enableHibp = new SimpleBooleanProperty(false);
@@ -716,6 +833,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
     /// Returns the HIBP enablement property.
     public BooleanProperty enableHibpProperty() {
         return enableHibp;
+    }
+
+    /// Returns whether the Have-I-Been-Pwned password check is enabled.
+    @Override
+    public boolean isHibpEnabled() {
+        return enableHibp.get();
     }
 
     /// The branded application name.
@@ -727,6 +850,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
         return appName;
     }
 
+    /// Returns the branded application name.
+    @Override
+    public String getAppName() {
+        return appName.get();
+    }
+
     /// The branded navigation bar title.
     @SerializedName("navTitle")
     private final StringProperty navTitle = new SimpleStringProperty("");
@@ -734,6 +863,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
     /// Returns the navigation title property.
     public StringProperty navTitleProperty() {
         return navTitle;
+    }
+
+    /// Returns the branded navigation bar title.
+    @Override
+    public String getNavTitle() {
+        return navTitle.get();
     }
 
     /// The branded header image URL (theme-neutral).
@@ -745,6 +880,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
         return headerImageUrl;
     }
 
+    /// Returns the branded header image URL (theme-neutral).
+    @Override
+    public String getHeaderImageUrl() {
+        return headerImageUrl.get();
+    }
+
     /// The branded header image URL for light theme.
     @SerializedName("headerImageUrlLight")
     private final StringProperty headerImageUrlLight = new SimpleStringProperty("");
@@ -752,6 +893,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
     /// Returns the light-theme header image URL property.
     public StringProperty headerImageUrlLightProperty() {
         return headerImageUrlLight;
+    }
+
+    /// Returns the branded header image URL for light theme.
+    @Override
+    public String getHeaderImageUrlLight() {
+        return headerImageUrlLight.get();
     }
 
     /// The branded header image URL for dark theme.
@@ -763,6 +910,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
         return headerImageUrlDark;
     }
 
+    /// Returns the branded header image URL for dark theme.
+    @Override
+    public String getHeaderImageUrlDark() {
+        return headerImageUrlDark.get();
+    }
+
     /// Advanced environment variables, one `KEY=VALUE` per line, merged at container start.
     @SerializedName("advancedEnv")
     private final StringProperty advancedEnv = new SimpleStringProperty("");
@@ -770,6 +923,12 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
     /// Returns the advanced environment variables property.
     public StringProperty advancedEnvProperty() {
         return advancedEnv;
+    }
+
+    /// Returns the advanced environment variables, one `KEY=VALUE` per line.
+    @Override
+    public String getAdvancedEnv() {
+        return advancedEnv.get();
     }
 
     /// Gson adapter for observable AyakaLeaf settings.
