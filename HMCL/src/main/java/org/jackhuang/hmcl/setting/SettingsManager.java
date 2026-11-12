@@ -5,6 +5,7 @@ package org.jackhuang.hmcl.setting;
 import com.google.gson.JsonObject;
 import org.jackhuang.hmcl.Metadata;
 import org.jackhuang.hmcl.ayaka.LocalAccounts;
+import org.jackhuang.hmcl.ayakaleaf.backup.BackupService;
 import org.jackhuang.hmcl.ayakaleaf.crypto.SecretBox;
 import org.jackhuang.hmcl.ayakaleaf.service.AyakaleafService;
 import org.jackhuang.hmcl.util.FileSaver;
@@ -19,6 +20,7 @@ import java.io.IOException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 
 import static org.jackhuang.hmcl.util.logging.Logger.LOG;
@@ -106,6 +108,10 @@ public final class SettingsManager {
     /// (key = local user name, value = email/password/session cookie).
     private static final Path AYAKALEAF_ACCOUNTS_LOCATION =
             LOCAL_PRIVATE_DIRECTORY.resolve("ayakaleaf-accounts.json");
+
+    /// The per-workspace backup directory holding the volume archives and
+    /// full backup zips (US8).
+    private static final Path BACKUP_DIRECTORY = Metadata.HMCL_LOCAL_HOME.resolve("backups");
 
     /// The detached launcher state file helper.
     private static final JsonSettingFile<LauncherState> STATE_FILE = new JsonSettingFile<>(
@@ -354,6 +360,10 @@ public final class SettingsManager {
         // property changes immediately and emit localized text.
         AyakaleafService.initialize(ayakaleafSettings, I18n::i18n);
 
+        // Bind the backup service to the workspace file locations (US8) so
+        // volume and full backups package every per-workspace store.
+        BackupService.initialize(new BackupLocationsBinding(), I18n::i18n);
+
         return result.access();
     }
 
@@ -547,6 +557,48 @@ public final class SettingsManager {
     private record LoadedLauncherSettings(
             LauncherSettings settings,
             SettingFileAccess access) {
+    }
+
+    /// Bridges the per-workspace file locations into the backup service
+    /// seam (US8): every archive, settings, user and credential file a full
+    /// backup packages, plus the active volume list observed live from the
+    /// service configuration.
+    private static final class BackupLocationsBinding implements BackupService.Locations {
+
+        @Override
+        public Path backupDirectory() {
+            return BACKUP_DIRECTORY;
+        }
+
+        @Override
+        public List<String> activeDataVolumes() {
+            return AyakaleafService.activeDataVolumes();
+        }
+
+        @Override
+        public Path settingsFile() {
+            return AYAKALEAF_SETTINGS_LOCATION;
+        }
+
+        @Override
+        public Path localUsersFile() {
+            return LOCAL_USERS_LOCATION;
+        }
+
+        @Override
+        public Path secretKeyFile() {
+            return AYAKALEAF_SECRET_KEY_LOCATION;
+        }
+
+        @Override
+        public Path secretsFile() {
+            return AYAKALEAF_PRIVATE_LOCATION;
+        }
+
+        @Override
+        public Path accountsFile() {
+            return AYAKALEAF_ACCOUNTS_LOCATION;
+        }
     }
 
 }

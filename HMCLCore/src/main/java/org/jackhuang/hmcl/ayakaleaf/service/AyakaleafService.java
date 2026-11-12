@@ -824,7 +824,10 @@ public final class AyakaleafService {
 
     /// Returns whether a container exists and is running, parsed from the
     /// engine's `inspect` JSON.
-    private static boolean isContainerRunning(ContainerEngine engine, String name) {
+    ///
+    /// Exposed for the backup/restore preconditions, which refuse to touch
+    /// data volumes while the stack could still be writing to them.
+    public static boolean isContainerRunning(ContainerEngine engine, String name) {
         String json = engine.inspectContainer(name);
         if (json == null) {
             return false;
