@@ -28,6 +28,7 @@ import org.jackhuang.hmcl.task.Schedulers;
 import org.jackhuang.hmcl.task.Task;
 import org.jackhuang.hmcl.task.TaskExecutor;
 import org.jackhuang.hmcl.ui.ayaka.AccountCenterPage;
+import org.jackhuang.hmcl.ui.ayaka.AyakaSettingsPage;
 import org.jackhuang.hmcl.ui.ayaka.BackupPage;
 import org.jackhuang.hmcl.ui.ayaka.CollabPage;
 import org.jackhuang.hmcl.ui.ayaka.ImageManagementPage;
@@ -204,6 +205,18 @@ public final class Controllers {
             collabPage = new CollabPage();
         }
         return collabPage;
+    }
+
+    /// The cached AyakaLeaf settings page.
+    private static @Nullable AyakaSettingsPage ayakaSettingsPage;
+
+    /// Returns the cached AyakaLeaf settings page, creating it if necessary.
+    @FXThread
+    public static AyakaSettingsPage getAyakaSettingsPage() {
+        if (ayakaSettingsPage == null) {
+            ayakaSettingsPage = new AyakaSettingsPage();
+        }
+        return ayakaSettingsPage;
     }
 
     /// Returns the initialized main-window decorator.

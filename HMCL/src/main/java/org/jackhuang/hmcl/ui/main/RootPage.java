@@ -56,6 +56,12 @@ public class RootPage extends DecoratorAnimatedPage implements DecoratorPage {
         collabItem.setTitle(i18n("ayaka.collab"));
         collabItem.setOnAction(e -> Controllers.navigate(Controllers.getCollabPage()));
 
+        // sixth item in left sidebar: AyakaLeaf service settings (Pro switches, registration policy)
+        AdvancedListItem ayakaSettingsItem = new AdvancedListItem();
+        ayakaSettingsItem.setLeftIcon(SVG.TUNE);
+        ayakaSettingsItem.setTitle(i18n("ayaka.settings"));
+        ayakaSettingsItem.setOnAction(e -> Controllers.navigate(Controllers.getAyakaSettingsPage()));
+
         // sixth item in left sidebar: launcher settings
         AdvancedListItem launcherSettingsItem = new AdvancedListItem();
         launcherSettingsItem.setLeftIcon(SVG.SETTINGS);
@@ -76,6 +82,7 @@ public class RootPage extends DecoratorAnimatedPage implements DecoratorPage {
                 .add(imageItem)
                 .add(backupItem)
                 .add(collabItem)
+                .add(ayakaSettingsItem)
                 .startCategory(i18n("settings").toUpperCase(Locale.ROOT))
                 .add(launcherSettingsItem)
                 .addNavigationDrawerItem(i18n("contact.chat"), SVG.CHAT, () -> {
