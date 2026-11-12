@@ -41,8 +41,10 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.*;
 import java.net.URL;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.util.List;
 import java.util.*;
@@ -85,7 +87,18 @@ public final class SelfDependencyPatcher {
         }
     }
 
-    private static final class DependencyDescriptor {
+    /// Path prefix of the OpenJFX modules embedded in an offline distribution jar.
+    ///
+    /// The build side (offline jar assembly) and the runtime side (extraction below) share this
+    /// single path contract: `assets/openjfx-offline/<platform>/<filename>` where `<platform>`
+    /// matches `Platform.CURRENT_PLATFORM.toString()` and `<filename>` equals
+    /// [DependencyDescriptor.filename()]. Because the file name carries the artifact version,
+    /// modern and classic channel jars never collide, and the platform prefix makes a
+    /// cross-platform misuse of an offline jar miss the resources and fall back to the online
+    /// download path.
+    private static final String EMBEDDED_DEPENDENCIES_PREFIX = "/assets/openjfx-offline/";
+
+    static final class DependencyDescriptor {
         private static final String DEPENDENCIES_LIST_FILE = "/assets/openjfx-dependencies.json";
         private static final Path DEPENDENCIES_DIR_PATH = Metadata.DEPENDENCIES_DIRECTORY.resolve(Platform.CURRENT_PLATFORM.toString()).resolve("openjfx");
 
@@ -127,6 +140,15 @@ public final class SelfDependencyPatcher {
         public Path localPath() {
             return DEPENDENCIES_DIR_PATH.resolve(filename());
         }
+
+        /// Classpath location of this dependency inside an offline distribution jar.
+        ///
+        /// @param platform the distribution platform directory, matching
+        ///                 `Platform.CURRENT_PLATFORM.toString()` of the target machine
+        /// @return the embedded resource path `assets/openjfx-offline/<platform>/<filename>`
+        public String embeddedResourcePath(String platform) {
+            return EMBEDDED_DEPENDENCIES_PREFIX + platform + "/" + filename();
+        }
     }
 
     private record Repository(String name, String url) {
@@ -160,6 +182,12 @@ public final class SelfDependencyPatcher {
 
         // Download missing dependencies
         List<DependencyDescriptor> missingDependencies = patcher.checkMissingDependencies();
+        if (!missingDependencies.isEmpty()) {
+            // Offline distribution jars embed the OpenJFX modules under
+            // assets/openjfx-offline/<platform>/...; satisfy missing or corrupted
+            // dependencies from those embedded resources before going online.
+            missingDependencies = extractEmbeddedDependencies(missingDependencies);
+        }
         if (!missingDependencies.isEmpty()) {
             try {
                 patcher.fetchDependencies(missingDependencies);
@@ -333,36 +361,138 @@ public final class SelfDependencyPatcher {
         List<DependencyDescriptor> missing = new ArrayList<>();
 
         for (DependencyDescriptor dependency : dependencies) {
-            if (!Files.exists(dependency.localPath())) {
+            if (!isCacheFileIntact(dependency.localPath(), dependency.filename(), dependency.sha1())) {
                 missing.add(dependency);
-                continue;
-            }
-
-            try {
-                verifyChecksum(dependency);
-            } catch (ChecksumMismatchException e) {
-                LOG.warning("Corrupted dependency " + dependency.filename() + ": " + e.getMessage());
-                missing.add(dependency);
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
             }
         }
 
         return missing;
     }
 
+    /// Reports whether the cached dependency file exists and matches its expected SHA-1.
+    ///
+    /// A checksum mismatch logs a warning and counts as missing so the file can be repaired
+    /// from the embedded resources or re-downloaded; an unreadable file fails loudly.
+    ///
+    /// @param file        the cached jar location, usually [DependencyDescriptor.localPath]
+    /// @param filename    the dependency file name, used for logging
+    /// @param expectedSha1 the expected SHA-1 hex digest
+    /// @return whether the cache entry is present and intact
+    /// @throws UncheckedIOException when the cache file cannot be read
+    static boolean isCacheFileIntact(Path file, String filename, String expectedSha1) {
+        if (!Files.exists(file))
+            return false;
+
+        try {
+            verifyChecksum(file, expectedSha1, DigestUtils.getDigest("SHA-1"), new byte[IOUtils.DEFAULT_BUFFER_SIZE]);
+            return true;
+        } catch (ChecksumMismatchException e) {
+            LOG.warning("Corrupted dependency " + filename + ": " + e.getMessage());
+            return false;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /// Satisfies missing dependencies from the embedded resources of an offline distribution jar.
+    ///
+    /// Runs for the current platform only; dependencies that cannot be satisfied from the
+    /// embedded resources (regular jar, cross-platform misuse, extraction failure) stay in the
+    /// returned list and fall back to the online download.
+    ///
+    /// @param missing dependencies reported by [checkMissingDependencies]
+    /// @return the dependencies that still need to be downloaded
+    private static List<DependencyDescriptor> extractEmbeddedDependencies(List<DependencyDescriptor> missing) {
+        String platform = Platform.CURRENT_PLATFORM.toString();
+        List<DependencyDescriptor> remaining = new ArrayList<>();
+        for (DependencyDescriptor dependency : missing) {
+            if (!extractEmbeddedDependency(dependency, dependency.localPath(), platform))
+                remaining.add(dependency);
+        }
+        return remaining;
+    }
+
+    /// Extracts a single dependency from the embedded resources into `target`, if available.
+    ///
+    /// The resource stream is copied to a temporary file in the target directory and moved into
+    /// place atomically, so a half-written file can never be mistaken for a valid cache entry.
+    /// The extracted file must pass the SHA-1 checksum of [DependencyDescriptor.sha1] before it
+    /// is accepted; a mismatching extraction is discarded again. Any failure returns `false`
+    /// without throwing, leaving the dependency to the online download fallback.
+    ///
+    /// @param dependency the dependency to extract
+    /// @param target     the local cache location to write, usually [DependencyDescriptor.localPath]
+    /// @param platform   the embedded platform directory, `Platform.CURRENT_PLATFORM.toString()`
+    /// @return whether the file was extracted and passed the SHA-1 checksum
+    static boolean extractEmbeddedDependency(DependencyDescriptor dependency, Path target, String platform) {
+        final String resourcePath = dependency.embeddedResourcePath(platform);
+
+        try (InputStream resource = SelfDependencyPatcher.class.getResourceAsStream(resourcePath)) {
+            if (resource == null)
+                return false;
+
+            Files.createDirectories(target.getParent());
+            Path tempFile = Files.createTempFile(target.getParent(), "hmcl-offline-", ".tmp");
+            try {
+                try (OutputStream os = Files.newOutputStream(tempFile)) {
+                    byte[] buffer = new byte[IOUtils.DEFAULT_BUFFER_SIZE];
+                    int read;
+                    while ((read = resource.read(buffer, 0, buffer.length)) >= 0) {
+                        os.write(buffer, 0, read);
+                    }
+                }
+                try {
+                    Files.move(tempFile, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                } catch (AtomicMoveNotSupportedException e) {
+                    Files.move(tempFile, target, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } finally {
+                Files.deleteIfExists(tempFile);
+            }
+        } catch (IOException e) {
+            LOG.warning("Failed to extract embedded OpenJFX resource " + resourcePath, e);
+            return false;
+        }
+
+        try {
+            verifyChecksum(target, dependency.sha1(), DigestUtils.getDigest("SHA-1"), new byte[IOUtils.DEFAULT_BUFFER_SIZE]);
+        } catch (ChecksumMismatchException e) {
+            LOG.warning("Discarding corrupted extraction of " + resourcePath + ": " + e.getMessage());
+            try {
+                Files.deleteIfExists(target);
+            } catch (IOException ioException) {
+                LOG.warning("Failed to discard corrupted extraction " + target, ioException);
+            }
+            return false;
+        } catch (IOException e) {
+            LOG.warning("Failed to verify extracted OpenJFX resource " + resourcePath, e);
+            return false;
+        }
+
+        LOG.info("Extracted " + dependency.filename() + " from embedded resource " + resourcePath);
+        return true;
+    }
+
     private void verifyChecksum(DependencyDescriptor dependency) throws IOException, ChecksumMismatchException {
+        verifyChecksum(dependency.localPath(), dependency.sha1(), digest, buffer);
+    }
+
+    /// Streams `file` through `digest` and compares the hex SHA-1 against `expectedSha1`.
+    ///
+    /// @throws ChecksumMismatchException when the digest does not match
+    /// @throws IOException               when the file cannot be read
+    private static void verifyChecksum(Path file, String expectedSha1, MessageDigest digest, byte[] buffer) throws IOException, ChecksumMismatchException {
         digest.reset();
-        try (InputStream is = Files.newInputStream(dependency.localPath())) {
+        try (InputStream is = Files.newInputStream(file)) {
             int read;
-            while ((read = is.read(buffer, 0, IOUtils.DEFAULT_BUFFER_SIZE)) > -1) {
+            while ((read = is.read(buffer, 0, buffer.length)) > -1) {
                 digest.update(buffer, 0, read);
             }
         }
 
         String sha1 = HexFormat.of().formatHex(digest.digest());
-        if (!dependency.sha1().equalsIgnoreCase(sha1))
-            throw new ChecksumMismatchException("SHA-1", dependency.sha1(), sha1);
+        if (!expectedSha1.equalsIgnoreCase(sha1))
+            throw new ChecksumMismatchException("SHA-1", expectedSha1, sha1);
     }
 
     public static class PatchException extends Exception {
