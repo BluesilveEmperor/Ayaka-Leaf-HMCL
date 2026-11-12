@@ -210,7 +210,7 @@ public class ImageManagementPage extends SpinnerPane implements DecoratorPage {
                     rebuildImageRows(images);
                     hideSpinner();
                 });
-            } catch (NoEngineException | AyakaleafException failure) {
+            } catch (NoEngineException failure) {
                 LOG.warning("Failed to list the container images", failure);
                 FXUtils.runInFX(() -> showListFailure(failure.getMessage()));
             } catch (RuntimeException unexpected) {
