@@ -22,7 +22,9 @@ import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -44,8 +46,9 @@ import static org.jackhuang.hmcl.util.logging.Logger.LOG;
 /// load worker's state listener retries `executeScript` on `SCHEDULED`,
 /// `RUNNING` and `SUCCEEDED`, the script carries the idempotency guard
 /// `window.__ayakaTexSyncSelection`, and injection failures are logged
-/// without blocking the workbench. The script source itself is supplied
-/// later through [setEditorScript].
+/// without blocking the workbench. The bundled SyncTeX linkage script
+/// (`/assets/ayaka/editor-synctex.js`, US14) is loaded from the classpath
+/// at class initialization; [setEditorScript] may override or disable it.
 @NotNullByDefault
 public final class WorkbenchWindow {
 
@@ -61,6 +64,18 @@ public final class WorkbenchWindow {
     /// The editor-linkage script source injected into every loaded page, or
     /// `null` until the SyncTeX linkage (US14) wires the resource script.
     private static volatile @Nullable String editorScript;
+
+    /// The classpath location of the bundled editor-linkage script.
+    private static final String EDITOR_SCRIPT_RESOURCE = "/assets/ayaka/editor-synctex.js";
+
+    static {
+        String script = readBundledEditorScript();
+        if (script != null) {
+            editorScript = script;
+            LOG.info("[AyakaLeaf] editor linkage script loaded from " + EDITOR_SCRIPT_RESOURCE
+                    + " (" + script.length() + " chars)");
+        }
+    }
 
     /// The workbench stage.
     private final Stage stage;
@@ -153,6 +168,22 @@ public final class WorkbenchWindow {
     private static String workbenchTitle() {
         String appName = SettingsManager.ayakaleafSettings().getAppName().trim();
         return (appName.isEmpty() ? "AyakaLeaf" : appName) + " - " + i18n("ayaka.workbench.title");
+    }
+
+    /// Reads the bundled editor-linkage script resource (UTF-8). Returns
+    /// `null` — leaving injection disabled, the workbench unaffected — when
+    /// the resource is missing or unreadable.
+    private static @Nullable String readBundledEditorScript() {
+        try (InputStream input = WorkbenchWindow.class.getResourceAsStream(EDITOR_SCRIPT_RESOURCE)) {
+            if (input == null) {
+                LOG.warning("[AyakaLeaf] editor linkage script resource not found: " + EDITOR_SCRIPT_RESOURCE);
+                return null;
+            }
+            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            LOG.warning("[AyakaLeaf] failed to read the editor linkage script resource", e);
+            return null;
+        }
     }
 
     /// Puts the current session cookie into the global cookie manager so
