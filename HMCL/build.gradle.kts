@@ -9,9 +9,11 @@ import org.bluesilveemperor.hmcl.gradle.pack.CreateDeb
 import org.bluesilveemperor.hmcl.gradle.pack.ReleaseType
 import org.bluesilveemperor.hmcl.gradle.utils.PropertiesUtils
 import org.bluesilveemperor.hmcl.gradle.utils.OfficialBuildValueSource
+import groovy.json.JsonSlurper
 import java.net.URI
 import java.nio.file.FileSystems
 import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.KeyFactory
 import java.security.MessageDigest
 import java.security.Signature
@@ -308,6 +310,129 @@ val makeDeb = tasks.register("makeDeb", CreateDeb::class) {
 tasks.build {
     dependsOn(makeExecutables)
     dependsOn(makeDeb)
+}
+
+// ----------------------------------------------------------------------------
+// Offline distribution jars (self-extracting jars with embedded OpenJFX)
+//
+// `gradlew :HMCL:offlineJars` assembles one `HMCL-<version>-offline-<platform>.jar`
+// per platform listed in `src/main/resources/assets/openjfx-dependencies.json`.
+// Each jar is a copy of the regular main jar plus that platform's OpenJFX modules
+// (all channels) injected under `assets/openjfx-offline/<platform>/`, re-signed with
+// the standard signature chain. At startup `SelfDependencyPatcher` extracts the
+// embedded modules into the local dependency cache, so a fresh machine without
+// network can complete the first launch. The regular `build` never triggers any of
+// these tasks or downloads.
+// ----------------------------------------------------------------------------
+
+/// One OpenJFX module entry of `openjfx-dependencies.json` (single source of truth
+/// shared by the build side and the runtime side).
+data class OpenjfxDependency(
+    val platform: String,
+    val channel: String,
+    val groupId: String,
+    val artifactId: String,
+    val version: String,
+    val classifier: String,
+    val sha1: String,
+) {
+    /// Maven artifact file name; must stay identical to `DependencyDescriptor.filename()`.
+    val filename: String get() = "$artifactId-$version-$classifier.jar"
+}
+
+/// All OpenJFX dependencies grouped by platform and channel, read from the shared json manifest.
+val openjfxOfflinePlatforms: Map<String, Map<String, List<OpenjfxDependency>>> =
+    @Suppress("UNCHECKED_CAST")
+    (JsonSlurper().parse(file("src/main/resources/assets/openjfx-dependencies.json"))
+            as Map<String, Map<String, List<Map<String, String>>>>)
+        .mapValues { (platform, channels) ->
+            channels.mapValues { (channel, entries) ->
+                entries.map { entry ->
+                    OpenjfxDependency(
+                        platform = platform,
+                        channel = channel,
+                        groupId = entry.getValue("groupId"),
+                        artifactId = entry.getValue("artifactId"),
+                        version = entry.getValue("version"),
+                        classifier = entry.getValue("classifier"),
+                        sha1 = entry.getValue("sha1"),
+                    )
+                }
+            }
+        }
+
+/// Build cache holding the SHA-1 verified OpenJFX jars for offline jar assembly.
+val openjfxOfflineCacheDir = layout.buildDirectory.dir("openjfx-offline-cache")
+
+/// SHA-1 hex digest of a file.
+fun sha1Of(file: File): String =
+    MessageDigest.getInstance("SHA-1").digest(file.readBytes())
+        .joinToString(separator = "") { "%02x".format(it) }
+
+// Per platform: one dedicated non-transitive configuration per channel (modern and
+// classic hold different versions of the same modules, so they cannot share a
+// single configuration without losing one side to conflict resolution), plus a
+// cache preparation task that resolves, downloads and SHA-1 verifies the OpenJFX
+// jars from Maven Central into `build/openjfx-offline-cache/`.
+val prepareOpenjfxOfflineCacheTasks: Map<String, Task> = openjfxOfflinePlatforms.mapValues { (platform, channels) ->
+    val channelArtifacts = channels.mapValues { (channel, deps) ->
+        val configuration = configurations.create("openjfxOffline-$platform-$channel") {
+            description = "OpenJFX $channel-channel runtime artifacts for the $platform offline distribution jar"
+            isCanBeConsumed = false
+            isCanBeResolved = true
+            isTransitive = false
+        }
+        deps.forEach { dep ->
+            configuration.dependencies.add(
+                dependencies.create(
+                    mapOf(
+                        "group" to dep.groupId,
+                        "name" to dep.artifactId,
+                        "version" to dep.version,
+                        "classifier" to dep.classifier,
+                        "ext" to "jar",
+                    )
+                )
+            )
+        }
+        configuration.incoming.artifacts
+    }
+
+    val cachePlatformDir = openjfxOfflineCacheDir.map { it.dir(platform) }
+
+    tasks.register("prepareOpenjfxOfflineCache-$platform") {
+        group = "offline distribution"
+        description = "Resolves, downloads and SHA-1 verifies the OpenJFX jars for $platform into the offline build cache"
+
+        channelArtifacts.values.forEach { artifacts -> inputs.files(artifacts.artifactFiles) }
+        outputs.dir(cachePlatformDir)
+
+        doLast {
+            // Modern and classic jars never share a file name (the version is part of
+            // the name), so a name-keyed merge across channels is unambiguous.
+            val resolvedByName = channelArtifacts.values
+                .flatMap { artifacts -> artifacts.resolvedArtifacts.get() }
+                .associateBy { it.file.name }
+            val allDeps = channels.values.flatten()
+            val cacheDir = cachePlatformDir.get().asFile
+            for (dep in allDeps) {
+                val source = resolvedByName[dep.filename]
+                    ?: throw GradleException(
+                        "Resolved OpenJFX artifact ${dep.filename} ($platform) not found; resolved files: ${resolvedByName.keys}"
+                    )
+                val target = cacheDir.resolve(dep.filename)
+                target.parentFile.mkdirs()
+                // Re-copy when the cache entry is missing or corrupted.
+                if (!target.isFile || sha1Of(target) != dep.sha1)
+                    source.file.copyTo(target, overwrite = true)
+                val actualSha1 = sha1Of(target)
+                if (actualSha1 != dep.sha1)
+                    throw GradleException(
+                        "SHA-1 mismatch for ${platform}/${dep.filename}: expected ${dep.sha1}, but got $actualSha1"
+                    )
+            }
+        }
+    }.get()
 }
 
 fun parseToolOptions(options: String?): MutableList<String> {
