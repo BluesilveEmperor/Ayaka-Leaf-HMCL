@@ -8,8 +8,28 @@ on:
 
 jobs:
   build:
+    name: build (${{ matrix.platform }})
 
-    runs-on: ubuntu-latest
+    # Linux and macOS on both architectures are required gates.
+    # Windows is built on a best-effort basis only.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x86_64
+            os: ubuntu-latest
+          - platform: linux-arm64
+            os: ubuntu-24.04-arm
+          - platform: macos-x86_64
+            os: macos-15-intel
+          - platform: macos-arm64
+            os: macos-latest
+          - platform: windows-x86_64
+            os: windows-latest
+            best-effort: true
+
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.best-effort || false }}
 
     steps:
     - uses: actions/checkout@v6
@@ -24,34 +44,87 @@ jobs:
       with:
         cache-cleanup: never
     - name: Build with Gradle
-      run: xvfb-run --auto-servernum ./gradlew build --no-daemon --parallel
+      shell: bash
+      run: |
+        GRADLE_ARGS=(build --no-daemon --parallel)
+        case "${{ runner.os }}" in
+          Linux)
+            xvfb-run --auto-servernum ./gradlew "${GRADLE_ARGS[@]}"
+            ;;
+          Windows)
+            ./gradlew.bat "${GRADLE_ARGS[@]}"
+            ;;
+          *)
+            ./gradlew "${GRADLE_ARGS[@]}"
+            ;;
+        esac
       env:
         JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
         MICROSOFT_AUTH_ID: ${{ secrets.MICROSOFT_AUTH_ID }}
         CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+    # The jar/sh portable distribution is the macOS distribution form (v1).
+    # Verify it is structurally intact on both macOS architectures.
+    - name: Portable distribution smoke (macOS)
+      if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        set -e
+        cd HMCL/build/libs
+        ls AyakaLeafLauncher-*.jar AyakaLeafLauncher-*.sh
+        head -n 1 AyakaLeafLauncher-*.sh | grep -q '^#!'
+        unzip -p AyakaLeafLauncher-*.jar META-INF/MANIFEST.MF | grep -q 'Main-Class: org.jackhuang.hmcl.Main'
+    # GUI launch smoke. Best effort: hosted macOS runners expose a WindowServer
+    # session, but a hard gate here would make the whole required macOS check
+    # flaky, so a failure is surfaced without failing the job.
+    - name: Launch smoke (macOS, best effort)
+      if: runner.os == 'macOS'
+      shell: bash
+      continue-on-error: true
+      run: |
+        cd HMCL/build/libs
+        chmod +x AyakaLeafLauncher-*.sh
+        ./AyakaLeafLauncher-*.sh > "$RUNNER_TEMP/smoke.log" 2>&1 &
+        LAUNCHER_PID=$!
+        sleep 30
+        if kill -0 "$LAUNCHER_PID" 2>/dev/null; then
+          echo "Launcher process is alive after 30s; launch smoke passed."
+          kill "$LAUNCHER_PID" 2>/dev/null || true
+        else
+          echo "Launcher process exited early; launch smoke failed."
+          cat "$RUNNER_TEMP/smoke.log" 2>/dev/null || true
+          exit 1
+        fi
     - name: Get short SHA
+      if: matrix.platform == 'linux-x86_64'
+      shell: bash
       run: echo "SHORT_SHA=${GITHUB_SHA::7}" >> $GITHUB_ENV
+    # Artifacts are platform independent; upload them from the linux-x86_64
+    # leg only to avoid duplicate artifact names.
     - name: Upload JAR
+      if: matrix.platform == 'linux-x86_64'
       uses: actions/upload-artifact@v7
       with:
-        name: HMCL-${{ env.SHORT_SHA }}-jar
-        path: HMCL/build/libs/HMCL-*.jar
+        name: AyakaLeafLauncher-${{ env.SHORT_SHA }}-jar
+        path: HMCL/build/libs/AyakaLeafLauncher-*.jar
         archive: false
     - name: Upload EXE
+      if: matrix.platform == 'linux-x86_64'
       uses: actions/upload-artifact@v7
       with:
-        name: HMCL-${{ env.SHORT_SHA }}-exe
-        path: HMCL/build/libs/HMCL-*.exe
+        name: AyakaLeafLauncher-${{ env.SHORT_SHA }}-exe
+        path: HMCL/build/libs/AyakaLeafLauncher-*.exe
         archive: false
     - name: Upload SH
+      if: matrix.platform == 'linux-x86_64'
       uses: actions/upload-artifact@v7
       with:
-        name: HMCL-${{ env.SHORT_SHA }}-sh
-        path: HMCL/build/libs/HMCL-*.sh
+        name: AyakaLeafLauncher-${{ env.SHORT_SHA }}-sh
+        path: HMCL/build/libs/AyakaLeafLauncher-*.sh
         archive: false
     - name: Upload DEB
+      if: matrix.platform == 'linux-x86_64'
       uses: actions/upload-artifact@v7
       with:
-        name: HMCL-${{ env.SHORT_SHA }}-deb
-        path: HMCL/build/libs/HMCL-*.deb
+        name: AyakaLeafLauncher-${{ env.SHORT_SHA }}-deb
+        path: HMCL/build/libs/AyakaLeafLauncher-*.deb
         archive: false
