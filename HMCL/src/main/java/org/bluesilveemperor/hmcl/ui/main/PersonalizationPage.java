@@ -25,6 +25,7 @@ import javafx.stage.FileChooser;
 import org.glavo.monetfx.Brightness;
 import org.glavo.monetfx.ColorStyle;
 import org.glavo.uuid.UUIDs;
+import org.bluesilveemperor.hmcl.Metadata;
 import org.bluesilveemperor.hmcl.setting.*;
 import org.bluesilveemperor.hmcl.theme.*;
 import org.bluesilveemperor.hmcl.ui.Controllers;
@@ -1192,7 +1193,7 @@ public class PersonalizationPage extends StackPane {
                     }
                 }
 
-                vbox.getChildren().add(new Label("Hello Minecraft! Launcher"));
+                vbox.getChildren().add(new Label(Metadata.FULL_NAME));
 
                 fontPane.getContent().add(vbox);
             }

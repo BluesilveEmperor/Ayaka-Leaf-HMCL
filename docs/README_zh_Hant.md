@@ -4,7 +4,7 @@
     <img src="/HMCL/src/main/resources/assets/img/icon@8x.png" alt="HMCL Logo" width="64"/>
 </div>
 
-<h1 align="center">Hello Minecraft! Launcher</h1>
+<h1 align="center">AyakaLeaf Launcher</h1>
 <!-- #END COPY -->
 
 <!-- #BEGIN COPY -->
