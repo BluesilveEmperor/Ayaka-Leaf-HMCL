@@ -665,7 +665,7 @@
  ******************************************************************************/
 
 .icon {
-    -fx-fill: #FE774D;
+    -fx-fill: -monet-primary;
     -fx-padding: 10.0;
     -fx-cursor: hand;
 }
@@ -771,7 +771,7 @@
 }
 
 .jfx-tool-bar-button .icon {
-    -fx-fill: rgb(204.0, 204.0, 51.0);
+    -fx-fill: -monet-primary;
     -fx-padding: 10.0;
 }
 
@@ -788,7 +788,7 @@
 }
 
 .jfx-decorator-button .icon {
-    -fx-fill: rgb(204.0, 204.0, 51.0);
+    -fx-fill: -monet-primary;
     -fx-padding: 0.0;
 }
 
@@ -1353,7 +1353,7 @@
 }
 
 .toggle-icon4 .icon {
-    -fx-fill: rgb(204.0, 204.0, 51.0);
+    -fx-fill: -monet-primary;
     -fx-padding: 10.0;
 }
 
@@ -1378,7 +1378,7 @@
 }
 
 .toggle-icon-tiny .icon {
-    -fx-fill: rgb(204.0, 204.0, 51.0);
+    -fx-fill: -monet-primary;
     -fx-padding: 0;
 }
 
@@ -1606,12 +1606,12 @@
 }
 
 .jfx-combo-box-warning {
-    -jfx-focus-color: #D34336;
-    -jfx-unfocus-color: #D34336;
+    -jfx-focus-color: -monet-error;
+    -jfx-unfocus-color: -monet-error;
 }
 
 .jfx-combo-box-warning .text {
-    -fx-fill: #D34336;
+    -fx-fill: -monet-error;
 }
 
 /*.combo-box-popup .list-view .jfx-list-cell .jfx-rippler {*/
@@ -1793,7 +1793,7 @@
 }
 
 .jfx-decorator-drawer {
-    -fx-background-color: rgba(244, 244, 244, 0.5);
+    -fx-background-color: -monet-surface-transparent-50;
 }
 
 .jfx-decorator-title {
@@ -1820,12 +1820,12 @@
  ******************************************************************************/
 
 .scroll-bar:vertical > .track-background, .scroll-bar:horizontal > .track-background {
-    -fx-background-color: #F1F1F1;
+    -fx-background-color: -monet-surface-container;
     -fx-background-insets: 0.0;
 }
 
 .scroll-bar:vertical .thumb, .scroll-bar:horizontal .thumb {
-    -fx-background-color: #BCBCBC;
+    -fx-background-color: -monet-outline-variant;
     -fx-background-insets: 0.0;
     -fx-background-radius: 1.0;
 }
@@ -1839,7 +1839,7 @@
 }
 
 .scroll-bar > .increment-button > .increment-arrow, .scroll-bar > .decrement-button > .decrement-arrow {
-    -fx-background-color: rgb(150.0, 150.0, 150.0);
+    -fx-background-color: -monet-on-surface-variant;
 }
 
 .scroll-bar > .increment-button > .increment-arrow {

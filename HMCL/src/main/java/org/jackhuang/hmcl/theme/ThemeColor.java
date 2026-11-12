@@ -26,10 +26,15 @@ import java.util.Objects;
 @JsonSerializable
 public record ThemeColor(@NotNull String name, @NotNull Color color) {
 
-    public static final ThemeColor DEFAULT = new ThemeColor("blue", Color.web("#5C6BC0"));
+    /// The launcher default theme color: Ayaka brand sky blue, matching the
+    /// SkyBlue default color theme of the reference Ayaka launcher.
+    public static final ThemeColor DEFAULT = new ThemeColor("sky_blue", Color.web("#039BE5"));
 
     public static final List<ThemeColor> STANDARD_COLORS = List.of(
             DEFAULT,
+            // The upstream HMCL blue, kept as a standard choice and for
+            // backwards compatibility with previously persisted color names.
+            new ThemeColor("blue", Color.web("#5C6BC0")),
             new ThemeColor("darker_blue", Color.web("#283593")),
             new ThemeColor("green", Color.web("#43A047")),
             new ThemeColor("orange", Color.web("#E67E22")),
