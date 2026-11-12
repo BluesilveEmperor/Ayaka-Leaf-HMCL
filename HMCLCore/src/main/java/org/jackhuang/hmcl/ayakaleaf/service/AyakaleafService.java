@@ -398,8 +398,9 @@ public final class AyakaleafService {
 
     /// Runs the Overleaf container, rebuilding it first when the persisted
     /// ContainerProfile drifted from the currently expected configuration
-    /// (port/binding changes, LAN toggle, invite secret, language mapping or
-    /// feature fingerprint changes). Data volumes are never touched.
+    /// (port/binding changes, LAN toggle, invite secret, language mapping,
+    /// Overleaf image switch or feature fingerprint changes). Data volumes
+    /// are never touched.
     private static void startOverleaf(ContainerEngine engine, AyakaleafConfig cfg, String bindHost,
                                       String lanHost, String siteUrl, Consumer<String> progress, CancelToken cancelToken)
             throws AyakaleafException {
@@ -425,8 +426,9 @@ public final class AyakaleafService {
             }
             portsJoined.append(languagePorts.get(i));
         }
+        String image = effectiveOverleafImage();
         String profile = bindHost + ":" + portsJoined + "|" + siteUrl + "|" + secret + "|"
-                + langMapping + "|" + featureEnv.fingerprint();
+                + langMapping + "|" + image + "|" + featureEnv.fingerprint();
 
         if (!profile.equals(cfg.getContainerProfile()) && engine.containerExists(ContainerConstants.OVERLEAF_CONTAINER)) {
             progress.accept(tr("ayaka.start.step.recreate"));
@@ -476,7 +478,7 @@ public final class AyakaleafService {
         // an env file instead of the command line.
         runArgs.add("--env-file");
         runArgs.add(writeLanguageEnvFile(langMapping));
-        runArgs.add(effectiveOverleafImage());
+        runArgs.add(image);
 
         if (startContainer(engine, ContainerConstants.OVERLEAF_CONTAINER, runArgs, progress)) {
             cfg.setContainerProfile(profile);
@@ -800,6 +802,146 @@ public final class AyakaleafService {
     private static @Nullable String stringMember(JsonObject object, String member) {
         JsonElement element = object.get(member);
         return element != null && element.isJsonPrimitive() ? element.getAsString() : null;
+    }
+
+    // ------------------------------------------------------------------
+    // Image management (US11)
+    // ------------------------------------------------------------------
+
+    /// Lists the images present on the container engine (any repository).
+    ///
+    /// @throws NoEngineException when no container engine is available
+    @Unmodifiable
+    public static List<ImageEntry> listImages() throws NoEngineException {
+        ContainerEngine engine = EngineDiscovery.findEngine();
+        String json = engine.imagesJson();
+        List<ImageEntry> images = new ArrayList<>();
+        if (json == null) {
+            return List.copyOf(images);
+        }
+        String trimmed = json.trim();
+        if (trimmed.startsWith("[")) {
+            // podman emits a single JSON array.
+            collectImages(trimmed, images);
+        } else {
+            // docker emits one JSON object per line (NDJSON).
+            for (String line : trimmed.split("\n")) {
+                collectImages(line.trim(), images);
+            }
+        }
+        return List.copyOf(images);
+    }
+
+    /// Parses an image-listing JSON document (single object or array) and
+    /// appends every record to the target list.
+    private static void collectImages(String json, List<ImageEntry> target) {
+        if (json.isEmpty() || json.charAt(0) != '{' && json.charAt(0) != '[') {
+            return;
+        }
+        try {
+            JsonElement root = JsonParser.parseString(json);
+            if (root.isJsonArray()) {
+                for (JsonElement element : root.getAsJsonArray()) {
+                    if (element.isJsonObject()) {
+                        collectImage(element.getAsJsonObject(), target);
+                    }
+                }
+            } else if (root.isJsonObject()) {
+                collectImage(root.getAsJsonObject(), target);
+            }
+        } catch (JsonParseException | IllegalStateException ignored) {
+            // A malformed line is skipped; the rest of the listing stays usable.
+        }
+    }
+
+    /// Extracts one image record from a listing object.
+    private static void collectImage(JsonObject object, List<ImageEntry> target) {
+        String repository = stringMember(object, "Repository");
+        if (repository == null) {
+            JsonElement repo = object.get("Repo");
+            if (repo != null && repo.isJsonArray() && repo.getAsJsonArray().size() > 0) {
+                JsonElement first = repo.getAsJsonArray().get(0);
+                repository = first.isJsonPrimitive() ? first.getAsString() : null;
+            }
+        }
+        if (repository == null || repository.isEmpty()) {
+            repository = "<none>";
+        }
+        String tag = stringMember(object, "Tag");
+        if (tag == null || tag.isEmpty()) {
+            tag = "<none>";
+        }
+        String imageId = stringMember(object, "ID");
+        if (imageId == null) {
+            imageId = stringMember(object, "Id");
+        }
+        String size = memberAsSizeText(object, "Size");
+        String createdSince = stringMember(object, "CreatedSince");
+        target.add(new ImageEntry(repository, tag,
+                imageId == null ? "" : imageId,
+                size == null ? "" : size,
+                createdSince == null ? "" : createdSince));
+    }
+
+    /// Returns the size member as display text, formatting plain byte counts
+    /// with binary units; `null` when absent.
+    private static @Nullable String memberAsSizeText(JsonObject object, String member) {
+        JsonElement element = object.get(member);
+        if (element == null || !element.isJsonPrimitive()) {
+            return null;
+        }
+        if (element.getAsJsonPrimitive().isNumber()) {
+            return humanSize(element.getAsLong());
+        }
+        return element.getAsString();
+    }
+
+    /// Formats a byte count with binary units, e.g. `812.4 MiB`.
+    private static String humanSize(long bytes) {
+        if (bytes < 1024) {
+            return bytes + " B";
+        }
+        double value = bytes;
+        String[] units = {"KiB", "MiB", "GiB", "TiB"};
+        int unit = -1;
+        do {
+            value /= 1024;
+            unit++;
+        } while (value >= 1024 && unit < units.length - 1);
+        return String.format(Locale.ROOT, "%.1f %s", value, units[unit]);
+    }
+
+    /// Imports a `docker save` tarball into the engine's image store, so the
+    /// contained images can be used without a registry round-trip.
+    ///
+    /// @param tarPath the tar archive produced by `docker save`
+    /// @throws NoEngineException when no container engine is available
+    /// @throws AyakaleafException when the engine rejects the archive
+    public static void importImage(Path tarPath) throws NoEngineException, AyakaleafException {
+        ContainerEngine engine = EngineDiscovery.findEngine();
+        EngineResult result = engine.load(tarPath.toString());
+        if (!result.isSuccess()) {
+            throw new AyakaleafException(tr("ayaka.images.import.failed") + "\n" + result.getErrorText());
+        }
+    }
+
+    /// Removes an image from the engine, deleting dangling images by id
+    /// because their `<none>` reference is not addressable.
+    ///
+    /// @param entry the image listing entry to remove
+    /// @throws NoEngineException when no container engine is available
+    /// @throws AyakaleafException when the engine refuses to delete the image
+    public static void removeImage(ImageEntry entry) throws NoEngineException, AyakaleafException {
+        ContainerEngine engine = EngineDiscovery.findEngine();
+        EngineResult result;
+        if (entry.isDangling() && !entry.imageId().isEmpty()) {
+            result = engine.execute(List.of("rmi", entry.imageId()), 120_000);
+        } else {
+            result = engine.removeImage(entry.repository(), entry.tag());
+        }
+        if (!result.isSuccess()) {
+            throw new AyakaleafException(tr("ayaka.images.delete.failed") + "\n" + result.getErrorText());
+        }
     }
 
     /// Returns the tail of a container log (stdout and stderr merged).
