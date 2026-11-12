@@ -109,7 +109,10 @@ public record RemoteVersion(UpdateChannel channel, String version, String change
     }
 
     /// Parses a raw GitHub Releases API response into a release.
-    private static GitHubReleaseResponse parseResponse(String content, UpdateChannel channel) throws IOException {
+    ///
+    /// Package-private so the unit tests can exercise the parsing and the
+    /// prerelease selection without network access.
+    static GitHubReleaseResponse parseResponse(String content, UpdateChannel channel) throws IOException {
         try {
             GitHubReleaseResponse release;
             if (channel == UpdateChannel.STABLE) {
@@ -141,8 +144,8 @@ public record RemoteVersion(UpdateChannel channel, String version, String change
     /// are filtered out implicitly. If a release ships architecture-marked
     /// jars, the marker is matched against the running architecture with the
     /// arm64 check taking priority over the x64 check; otherwise the plain jar
-    /// is used.
-    private static @Nullable GitHubReleaseResponse.Asset pickJarAsset(GitHubReleaseResponse release) {
+    /// is used. Package-private for unit testing.
+    static @Nullable GitHubReleaseResponse.Asset pickJarAsset(GitHubReleaseResponse release) {
         GitHubReleaseResponse.Asset plain = null;
         for (GitHubReleaseResponse.Asset asset : release.assets) {
             String name = asset.name.toLowerCase(Locale.ROOT);
@@ -205,7 +208,8 @@ public record RemoteVersion(UpdateChannel channel, String version, String change
 
     /// Ordered download candidates for a release asset: two public acceleration
     /// proxies for reachability from mainland China, then the direct URL.
-    private static List<String> buildDownloadCandidates(String browserDownloadUrl) {
+    /// Package-private for unit testing.
+    static List<String> buildDownloadCandidates(String browserDownloadUrl) {
         return List.of(
                 "https://ghfast.top/" + browserDownloadUrl,
                 "https://gh-proxy.com/" + browserDownloadUrl,

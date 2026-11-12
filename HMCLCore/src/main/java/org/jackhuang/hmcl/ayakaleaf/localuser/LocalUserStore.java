@@ -6,6 +6,8 @@ import org.jetbrains.annotations.NotNullByDefault;
 
 import org.jackhuang.hmcl.util.gson.JsonUtils;
 
+import com.google.gson.JsonParseException;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -47,12 +49,19 @@ public final class LocalUserStore {
     }
 
     /// Reads the user list from disk; a missing file yields an empty list.
+    ///
+    /// @throws IllegalStateException when the file is not valid JSON
     private List<LocalUser> load() throws IOException {
         if (!Files.exists(file)) {
             return new ArrayList<>();
         }
-        LocalUser[] stored = JsonUtils.GSON.fromJson(
-                Files.readString(file, StandardCharsets.UTF_8), LocalUser[].class);
+        LocalUser[] stored;
+        try {
+            stored = JsonUtils.GSON.fromJson(
+                    Files.readString(file, StandardCharsets.UTF_8), LocalUser[].class);
+        } catch (JsonParseException malformed) {
+            throw new IllegalStateException("Malformed local user database: " + file, malformed);
+        }
         if (stored == null) {
             return new ArrayList<>();
         }
