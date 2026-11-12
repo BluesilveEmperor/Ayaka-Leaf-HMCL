@@ -105,6 +105,36 @@ Overleaf 兼容的 LaTeX 在线工作台（Overleaf Server Pro + git-bridge + Mo
 
 本地打包脚本在缺少 `runtime` 目录时仅提示、不阻塞构建。
 
+### 离线自包含包（offline jar）
+
+常规 jar 首次启动时需联网下载与平台匹配的 OpenJFX 依赖；离线包将对应平台的
+OpenJFX 运行时（含原生库）直接内嵌进 jar，首次启动自解压到本地依赖缓存
+（`.hmcl/dependencies/`，SHA-1 校验），全程无需外网。缓存损坏时同样从内嵌资源
+修复，不回退网络。
+
+```bash
+# 构建全部 12 个平台的离线包（构建机需可访问 Maven Central）
+./gradlew :HMCL:offlineJars
+
+# 仅构建单个平台，如 windows-x86_64
+./gradlew :HMCL:offlineJar-windows-x86_64
+```
+
+产物位于 `HMCL/build/libs/`，命名为 `HMCL-<version>-offline-<platform>.jar`
+（附带 `.sha1` / `.sha256` / `.sha512` 校验文件）。各平台对应关系：
+
+| `<platform>` | 目标系统 |
+| --- | --- |
+| `windows-x86_64` / `windows-x86` / `windows-arm64` | Windows x64 / x86 / ARM64 |
+| `macos-x86_64` / `macos-arm64` | macOS Intel / Apple Silicon |
+| `linux-x86_64` / `linux-arm64` / `linux-arm32` | Linux x64 / ARM64 / ARM32 |
+| `linux-loongarch64` / `linux-loongarch64_ow` | Linux LoongArch64（glibc / OpenEuler） |
+| `linux-riscv64` | Linux RISC-V 64 |
+| `freebsd-x86_64` | FreeBSD x64 |
+
+离线包内嵌的是对应平台的 OpenJFX 原生库，分发时请选择与目标系统架构一致的包；
+常规构建（`build` / `shadowJar`）产物不包含内嵌依赖，行为与之前完全一致。
+
 ## 文档
 
 - [docs/README.md](docs/README.md) — 文档索引
