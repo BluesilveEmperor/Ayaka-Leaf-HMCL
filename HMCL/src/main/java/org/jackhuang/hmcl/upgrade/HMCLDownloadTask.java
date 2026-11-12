@@ -3,31 +3,35 @@
 package org.jackhuang.hmcl.upgrade;
 
 import org.jackhuang.hmcl.task.FileDownloadTask;
+import org.jackhuang.hmcl.task.FileDownloadTask.IntegrityCheck;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+/// Downloads the self-update jar of a [RemoteVersion].
+///
+/// The task tries the release's download candidates in order (acceleration
+/// proxies first, direct URL last) and verifies the downloaded jar against the
+/// release's companion SHA-256 checksum. A release without a checksum is
+/// rejected before any byte is written.
 final class HMCLDownloadTask extends FileDownloadTask {
 
-    private final RemoteVersion.Type archiveFormat;
+    private final RemoteVersion version;
 
-    public HMCLDownloadTask(RemoteVersion version, Path target) {
-        super(version.url(), target, version.integrityCheck());
-        archiveFormat = version.type();
+    HMCLDownloadTask(RemoteVersion version, Path target) {
+        super(version.downloadUrls(), target,
+                version.sha256() == null ? null : new IntegrityCheck("SHA-256", version.sha256()));
+        this.version = version;
     }
 
     @Override
     public void execute() throws Exception {
-        super.execute();
+        // The update check tolerates a missing checksum; installing does not.
+        if (version.sha256() == null)
+            throw new Sha256MissingException(version.version());
 
         try {
-            Path target = getPath();
-            switch (archiveFormat) {
-                case JAR:
-                    break;
-                default:
-                    throw new IllegalArgumentException("Unknown format: " + archiveFormat);
-            }
+            super.execute();
         } catch (Throwable e) {
             try {
                 Files.deleteIfExists(getPath());
@@ -37,5 +41,4 @@ final class HMCLDownloadTask extends FileDownloadTask {
             throw e;
         }
     }
-
 }

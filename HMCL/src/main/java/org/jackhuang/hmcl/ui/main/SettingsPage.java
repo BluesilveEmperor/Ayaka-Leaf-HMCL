@@ -118,22 +118,11 @@ public final class SettingsPage extends ScrollPane {
                         updateListener.invalidated(null);
                     }
 
-                    updatePaneList.getContent().add(updatePane);
-                }
-
-                {
-                    LineSwitch previewPane = new LineSwitch();
-                    previewPane.setTitle(i18n("update.preview"));
-                    previewPane.setSubtitle(i18n("update.preview.subtitle"));
-                    previewPane.selectedProperty().bindBidirectional(settings().acceptPreviewUpdateProperty());
-
-                    InvalidationListener checkUpdateListener = e -> {
-                        UpdateChecker.requestCheckUpdate(updateChannel.get(), previewPane.isSelected());
-                    };
+                    InvalidationListener checkUpdateListener = e ->
+                            UpdateChecker.requestCheckUpdate(updateChannel.get());
                     updateChannel.addListener(checkUpdateListener);
-                    previewPane.selectedProperty().addListener(checkUpdateListener);
 
-                    updatePaneList.getContent().add(previewPane);
+                    updatePaneList.getContent().add(updatePane);
                 }
 
                 {

@@ -31,6 +31,9 @@ import java.nio.file.Paths;
 import java.util.*;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -60,14 +63,23 @@ public final class UpdateHandler {
             return true;
         }
 
-        if (args.length == 2 && args[0].equals("--apply-to")) {
+        if (args.length >= 2 && args[0].equals("--apply-to")) {
             if (OperatingSystem.CURRENT_OS == OperatingSystem.WINDOWS && !OperatingSystem.isWindows7OrLater()) {
                 SwingUtils.showErrorDialog(i18n("fatal.apply_update_need_win7", Metadata.PUBLISH_URL));
                 return true;
             }
 
+            long parentPid = -1;
+            if (args.length >= 4 && args[2].equals("--parent-pid")) {
+                try {
+                    parentPid = Long.parseLong(args[3]);
+                } catch (NumberFormatException e) {
+                    LOG.warning("Invalid parent pid: " + args[3], e);
+                }
+            }
+
             try {
-                applyUpdate(Paths.get(args[1]));
+                applyUpdate(Paths.get(args[1]), parentPid);
             } catch (IOException e) {
                 LOG.warning("Failed to apply update", e);
                 SwingUtils.showErrorDialog(i18n("fatal.apply_update_failure", Metadata.MANUAL_UPDATE_URL) + "\n" + StringUtils.getStackTrace(e));
@@ -135,21 +147,33 @@ public final class UpdateHandler {
                     .whenComplete(Schedulers.javafx(), (@Nullable Exception exception) -> {
                         if (exception != null && !(exception instanceof CancellationException)) {
                             LOG.warning("Failed to update to " + version, exception);
-                            Controllers.dialog(StringUtils.getStackTrace(exception), i18n("update.failed"), MessageType.ERROR);
+                            if (exception instanceof Sha256MissingException) {
+                                // The message is already user-readable and localized.
+                                Controllers.dialog(exception.getLocalizedMessage(), i18n("update.failed"), MessageType.ERROR);
+                            } else {
+                                Controllers.dialog(StringUtils.getStackTrace(exception), i18n("update.failed"), MessageType.ERROR);
+                            }
                         }
                     });
             Controllers.taskDialog(task, i18n("message.downloading"), TaskCancellationAction.NORMAL);
         }));
     }
 
-    private static void applyUpdate(Path target) throws IOException {
+    /// Applies a downloaded update: waits for the old launcher process to exit,
+    /// overwrites the old file with the new launcher (retrying on failure),
+    /// then restarts the launcher from the updated file.
+    private static void applyUpdate(Path target, long parentPid) throws IOException {
         LOG.info("Applying update to " + target);
+
+        // Wait for the old launcher process to release the file before replacing it.
+        waitForOldProcess(parentPid);
 
         Path self = getCurrentLocation();
         if (!IntegrityChecker.DISABLE_SELF_INTEGRITY_CHECK && !IntegrityChecker.isSelfVerified()) {
             throw new SelfVerificationException();
         }
-        ExecutableHeaderHelper.copyWithHeader(self, target);
+
+        replaceWithRetries(self, target);
 
         Optional<Path> newFilename = tryRename(target, Metadata.VERSION);
         if (newFilename.isPresent()) {
@@ -165,11 +189,55 @@ public final class UpdateHandler {
         startJava(target);
     }
 
+    /// Waits up to 10 seconds for the old launcher process (identified by its
+    /// pid) to exit so the replaced file is no longer locked; a timeout only
+    /// logs a warning and lets the replacement attempts proceed.
+    private static void waitForOldProcess(long parentPid) {
+        if (parentPid <= 0)
+            return;
+
+        Optional<ProcessHandle> parent = ProcessHandle.of(parentPid);
+        if (parent.isEmpty()) {
+            LOG.info("Old launcher process " + parentPid + " has already exited");
+            return;
+        }
+
+        try {
+            parent.get().onExit().get(10, TimeUnit.SECONDS);
+            LOG.info("Old launcher process " + parentPid + " has exited");
+        } catch (TimeoutException e) {
+            LOG.warning("Old launcher process " + parentPid + " did not exit within 10 seconds, trying to replace anyway");
+        } catch (InterruptedException | ExecutionException e) {
+            LOG.warning("Failed to wait for old launcher process " + parentPid, e);
+        }
+    }
+
+    /// Overwrites the target with the downloaded launcher, retrying up to 3
+    /// times with 500 ms between attempts; the last failure is rethrown.
+    private static void replaceWithRetries(Path self, Path target) throws IOException {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                ExecutableHeaderHelper.copyWithHeader(self, target);
+                LOG.info("Replaced " + target + " (attempt " + attempt + ")");
+                return;
+            } catch (IOException e) {
+                LOG.warning("Failed to replace " + target + " (attempt " + attempt + "/3)", e);
+                if (attempt >= 3)
+                    throw e;
+                try {
+                    Thread.sleep(500);
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }
+    }
+
     private static void requestUpdate(Path updateTo, Path self) throws IOException {
         if (!IntegrityChecker.DISABLE_SELF_INTEGRITY_CHECK) {
             IntegrityChecker.verifyJar(updateTo);
         }
-        startJava(updateTo, "--apply-to", self.toString());
+        startJava(updateTo, "--apply-to", self.toString(), "--parent-pid", Long.toString(ProcessHandle.current().pid()));
     }
 
     public static void startJava(Path jar, String... appArgs) throws IOException {

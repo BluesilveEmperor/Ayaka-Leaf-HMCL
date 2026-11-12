@@ -8,17 +8,15 @@ import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.*;
 import javafx.beans.value.ObservableBooleanValue;
 import org.jackhuang.hmcl.Metadata;
-import org.jackhuang.hmcl.util.io.NetworkUtils;
 import org.jackhuang.hmcl.util.versioning.VersionNumber;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.util.LinkedHashMap;
 
-import static org.jackhuang.hmcl.setting.SettingsManager.settings;
 import static org.jackhuang.hmcl.util.Lang.*;
 import static org.jackhuang.hmcl.util.logging.Logger.LOG;
 
+/// Checks for launcher updates on GitHub Releases.
 public final class UpdateChecker {
     private UpdateChecker() {
     }
@@ -29,11 +27,6 @@ public final class UpdateChecker {
                 RemoteVersion latest = latestVersion.get();
                 if (latest == null || isDevelopmentVersion(Metadata.VERSION)) {
                     return false;
-                } else if (latest.force()
-                        || Metadata.isNightly()
-                        || latest.channel() == UpdateChannel.NIGHTLY
-                        || latest.channel() != UpdateChannel.getChannel()) {
-                    return !latest.version().equals(Metadata.VERSION);
                 } else {
                     return VersionNumber.compare(Metadata.VERSION, latest.version()) < 0;
                 }
@@ -42,8 +35,9 @@ public final class UpdateChecker {
     private static final ReadOnlyBooleanWrapper checkingUpdate = new ReadOnlyBooleanWrapper(false);
     private static final ReadOnlyObjectWrapper<@Nullable Throwable> error = new ReadOnlyObjectWrapper<>();
 
+    /// Starts the initial update check on the configured channel.
     public static void init() {
-        requestCheckUpdate(UpdateChannel.getChannel(), settings().acceptPreviewUpdateProperty().get());
+        requestCheckUpdate(UpdateChannel.getChannel());
     }
 
     public static RemoteVersion getLatestVersion() {
@@ -74,25 +68,23 @@ public final class UpdateChecker {
         return error.getReadOnlyProperty();
     }
 
-    private static RemoteVersion checkUpdate(UpdateChannel channel, boolean preview) throws IOException {
+    private static RemoteVersion checkUpdate(UpdateChannel channel) throws IOException {
         if (!IntegrityChecker.DISABLE_SELF_INTEGRITY_CHECK && !IntegrityChecker.isSelfVerified()) {
             throw new SelfVerificationException();
         }
 
-        var query = new LinkedHashMap<String, String>();
-        query.put("version", Metadata.VERSION);
-        query.put("channel", preview ? channel.channelName + "-preview" : channel.channelName);
-
-        String url = NetworkUtils.withQuery(Metadata.HMCL_UPDATE_URL, query);
-        return RemoteVersion.fetch(channel, preview, url);
+        return RemoteVersion.fetch(channel);
     }
 
     private static boolean isDevelopmentVersion(String version) {
         return version.contains("@") || // eg. @develop@
-                version.contains("SNAPSHOT"); // eg. 3.5.SNAPSHOT
+                version.contains("SNAPSHOT"); // eg. 0.0.1.SNAPSHOT
     }
 
-    public static void requestCheckUpdate(UpdateChannel channel, boolean preview) {
+    /// Requests an update check against the given channel. The result is
+    /// published through [latestVersionProperty], [outdatedProperty] and
+    /// [errorProperty]; concurrent requests are ignored.
+    public static void requestCheckUpdate(UpdateChannel channel) {
         Platform.runLater(() -> {
             if (isCheckingUpdate())
                 return;
@@ -102,8 +94,8 @@ public final class UpdateChecker {
                 RemoteVersion result = null;
                 Throwable t = null;
                 try {
-                    result = checkUpdate(channel, preview);
-                    LOG.info("Latest version (" + channel + ", preview=" + preview + ") is " + result);
+                    result = checkUpdate(channel);
+                    LOG.info("Latest version (" + channel + ") is " + result);
                 } catch (Throwable e) {
                     t = e;
                     LOG.warning("Failed to check for update", e);

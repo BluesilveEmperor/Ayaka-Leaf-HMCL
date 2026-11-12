@@ -37,8 +37,14 @@ val curseForgeApiKey = System.getenv("CURSEFORGE_API_KEY") ?: ""
 
 val launcherExe = System.getenv("HMCL_LAUNCHER_EXE") ?: ""
 
+// A tag-triggered release build passes the exact tag version (without the leading "v")
+// via RELEASE_VERSION, bypassing the CI build-number/commit-suffix logic below.
+val releaseVersion = System.getenv("RELEASE_VERSION")
+
 val buildNumber = System.getenv("BUILD_NUMBER")?.toInt()
-if (buildNumber != null) {
+if (releaseVersion != null) {
+    version = releaseVersion
+} else if (buildNumber != null) {
     version = if (JenkinsUtils.IS_ON_CI && versionType == "dev") {
         "$versionRoot.0.$buildNumber"
     } else {

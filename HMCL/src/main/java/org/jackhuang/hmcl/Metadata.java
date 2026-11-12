@@ -37,7 +37,6 @@ public final class Metadata {
 
     public static final String PUBLISH_URL = "https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL";
     public static final String REPOSITORY_URL = "https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL";
-    public static final String HMCL_UPDATE_URL = System.getProperty("hmcl.update_source.override", PUBLISH_URL + "/api/update_link");
     public static final String MANUAL_UPDATE_URL = PUBLISH_URL + "/releases";
 
     public static final String DOCS_URL = PUBLISH_URL + "#ayakaleaf-launcher";
