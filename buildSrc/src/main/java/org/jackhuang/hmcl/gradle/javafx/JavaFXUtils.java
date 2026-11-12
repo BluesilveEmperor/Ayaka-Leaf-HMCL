@@ -23,7 +23,7 @@ import java.nio.file.Path;
  * @author Glavo
  */
 public final class JavaFXUtils {
-    public static final String[] MODULES = {"base", "graphics", "controls"};
+    public static final String[] MODULES = {"base", "graphics", "controls", "web"};
 
     private static void addDependencies(Project rootProject) {
         try {
@@ -102,11 +102,22 @@ public final class JavaFXUtils {
                     try (InputStream stream = new URI(shaUrl).toURL().openStream()) {
                         moduleJson.addProperty("sha1", new String(stream.readAllBytes(), StandardCharsets.UTF_8).trim());
                     } catch (IOException | URISyntaxException e) {
-                        throw new GradleException("Failed to fetch sha from " + shaUrl, e);
+                        // Not every platform publishes every module (e.g. no
+                        // javafx-web build for some community ports). Skip the
+                        // module there instead of failing the whole list; the
+                        // affected platform simply keeps the modules it has.
+                        task.getLogger().warn("Skipping missing JavaFX module {} for {}:{}:{} ({}): {}",
+                                module, platform.getGroupId(), version, platform.getClassifier(), versionType, e.toString());
+                        continue;
                     }
 
                     modulesJson.add(moduleJson);
                 }
+
+                // Skip platform-version combinations where not even one
+                // module resolves.
+                if (modulesJson.isEmpty())
+                    return;
 
                 platformJson.add(versionType.getName(), modulesJson);
             });

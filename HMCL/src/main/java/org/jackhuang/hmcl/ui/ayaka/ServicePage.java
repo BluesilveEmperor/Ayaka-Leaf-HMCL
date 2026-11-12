@@ -102,6 +102,9 @@ public class ServicePage extends SpinnerPane implements DecoratorPage {
     /// The button refreshing the container list.
     private JFXButton refreshButton;
 
+    /// The button opening the embedded workbench window.
+    private JFXButton workbenchButton;
+
     /// The button cancelling a running start; only visible while starting.
     private JFXButton serviceCancelButton;
 
@@ -217,7 +220,11 @@ public class ServicePage extends SpinnerPane implements DecoratorPage {
         refreshButton.getStyleClass().add("jfx-button-border");
         refreshButton.setOnAction(event -> refreshContainers());
 
-        HBox actions = new HBox(8, startButton, stopButton, serviceCancelButton, refreshButton);
+        workbenchButton = new JFXButton(i18n("ayaka.workbench.open"));
+        workbenchButton.getStyleClass().add("jfx-button-raised");
+        workbenchButton.setOnAction(event -> WorkbenchWindow.open());
+
+        HBox actions = new HBox(8, startButton, stopButton, serviceCancelButton, refreshButton, workbenchButton);
         actions.setAlignment(Pos.CENTER_LEFT);
 
         ComponentList card = new ComponentList();
