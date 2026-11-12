@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import org.jackhuang.hmcl.Metadata;
 import org.jackhuang.hmcl.ayaka.LocalAccounts;
 import org.jackhuang.hmcl.ayakaleaf.backup.BackupService;
+import org.jackhuang.hmcl.ayakaleaf.collab.EasyTierManager;
 import org.jackhuang.hmcl.ayakaleaf.crypto.SecretBox;
 import org.jackhuang.hmcl.ayakaleaf.service.AyakaleafService;
 import org.jackhuang.hmcl.util.FileSaver;
@@ -369,6 +370,10 @@ public final class SettingsManager {
         // Bind the backup service to the workspace file locations (US8) so
         // volume and full backups package every per-workspace store.
         BackupService.initialize(new BackupLocationsBinding(), I18n::i18n);
+
+        // Bind the EasyTier collaboration manager (US13) to its component
+        // installation directory and the localized-text seam.
+        EasyTierManager.initialize(Metadata.HMCL_LOCAL_HOME.resolve("collab").resolve("easytier"), I18n::i18n);
 
         return result.access();
     }

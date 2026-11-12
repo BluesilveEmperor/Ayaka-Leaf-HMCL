@@ -456,6 +456,40 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
         return allowLanAccess.get();
     }
 
+    /// Whether the remote-collaboration network hides this machine's real IP
+    /// behind the public relay nodes.
+    @SerializedName("collabHideIp")
+    private final BooleanProperty collabHideIp = new SimpleBooleanProperty(false);
+
+    /// Returns the collaboration hide-IP property.
+    public BooleanProperty collabHideIpProperty() {
+        return collabHideIp;
+    }
+
+    /// Returns whether the remote-collaboration network hides this machine's
+    /// real IP behind the public relay nodes.
+    @Override
+    public boolean isCollabHideIp() {
+        return collabHideIp.get();
+    }
+
+    /// The user's extra EasyTier peer nodes for the collaboration network,
+    /// separated by commas, semicolons or whitespace.
+    @SerializedName("collabCustomNodes")
+    private final StringProperty collabCustomNodes = new SimpleStringProperty("");
+
+    /// Returns the custom collaboration nodes property.
+    public StringProperty collabCustomNodesProperty() {
+        return collabCustomNodes;
+    }
+
+    /// Returns the user's extra EasyTier peer nodes for the collaboration
+    /// network, separated by commas, semicolons or whitespace.
+    @Override
+    public String getCollabCustomNodes() {
+        return collabCustomNodes.get();
+    }
+
     /// The local username promoted to server admin after deployment.
     @SerializedName("adminLocalUserName")
     private final StringProperty adminLocalUserName = new SimpleStringProperty("");

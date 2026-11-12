@@ -123,6 +123,30 @@ public final class AyakaleafService {
         return "http://localhost:" + AyakaLanguages.portForLanguage(cfg.getPort(), enabled, lang);
     }
 
+    /// Returns the base HTTP port of the Overleaf web UI; every enabled
+    /// language occupies the following consecutive ports.
+    public static int port() {
+        return requireConfig().getPort();
+    }
+
+    /// Returns the ordered list of enabled interface language codes, `en`
+    /// first.
+    public static List<String> enabledLanguages() {
+        return AyakaLanguages.parseEnabled(requireConfig().getEnabledLanguages());
+    }
+
+    /// Returns whether the collaboration network hides this machine's real
+    /// IP (all traffic relays through the public nodes).
+    public static boolean collabHideIp() {
+        return requireConfig().isCollabHideIp();
+    }
+
+    /// Returns the user's extra EasyTier peer nodes, comma/semicolon/space
+    /// separated; empty when unset.
+    public static String collabCustomNodes() {
+        return requireConfig().getCollabCustomNodes();
+    }
+
     /// Returns whether the interface language switch passed its last
     /// self-check; the static result resets with the launcher process
     /// while the container keeps its patches, so UIs should re-confirm a

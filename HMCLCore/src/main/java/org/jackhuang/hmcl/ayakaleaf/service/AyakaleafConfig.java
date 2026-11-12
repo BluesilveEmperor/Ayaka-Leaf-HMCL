@@ -52,6 +52,14 @@ public interface AyakaleafConfig {
     /// Returns whether the service accepts connections from the local network.
     boolean isAllowLanAccess();
 
+    /// Returns whether the remote-collaboration network hides this machine's
+    /// real IP behind the public relay nodes.
+    boolean isCollabHideIp();
+
+    /// Returns the user's extra EasyTier peer nodes for the collaboration
+    /// network, separated by commas, semicolons or whitespace.
+    String getCollabCustomNodes();
+
     /// Returns the container profile fingerprint persisted for drift detection.
     String getContainerProfile();
 
