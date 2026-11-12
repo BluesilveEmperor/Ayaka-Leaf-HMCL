@@ -132,12 +132,12 @@
 
     <module name="SuppressionSingleFilter">
         <property name="checks" value="RegexpHeader"/>
-        <property name="files" value="^(?!.*[\\/]org[\\/]jackhuang[\\/]hmcl[\\/]).*$"/>
+        <property name="files" value="^(?!.*[\\/]org[\\/]bluesilveemperor[\\/]hmcl[\\/]).*$"/>
     </module>
 
     <module name="SuppressionSingleFilter">
         <property name="checks" value="RegexpHeader"/>
-        <property name="files" value=".*[\\/]org[\\/]jackhuang[\\/]hmcl[\\/]ui[\\/]skin[\\/].*"/>
+        <property name="files" value=".*[\\/]org[\\/]bluesilveemperor[\\/]hmcl[\\/]ui[\\/]skin[\\/].*"/>
     </module>
 
     <module name="SuppressionSingleFilter">
@@ -147,7 +147,7 @@
 
     <module name="SuppressionSingleFilter">
         <property name="checks" value="FileLength"/>
-        <property name="files" value=".*[\\/]org[\\/]jackhuang[\\/]hmcl[\\/]ui[\\/]game[\\/]GameSettingsPage.java"/>
+        <property name="files" value=".*[\\/]org[\\/]bluesilveemperor[\\/]hmcl[\\/]ui[\\/]game[\\/]GameSettingsPage.java"/>
     </module>
 
     <module name="RegexpHeader">

@@ -1,14 +1,14 @@
-import org.jackhuang.hmcl.gradle.ci.CheckUpdate
-import org.jackhuang.hmcl.gradle.docs.UpdateDocuments
-import org.jackhuang.hmcl.gradle.l10n.UpdateLanguageSubtagRegistry
-import org.jackhuang.hmcl.gradle.l10n.UpdateTimeZoneRegions
+import org.bluesilveemperor.hmcl.gradle.ci.CheckUpdate
+import org.bluesilveemperor.hmcl.gradle.docs.UpdateDocuments
+import org.bluesilveemperor.hmcl.gradle.l10n.UpdateLanguageSubtagRegistry
+import org.bluesilveemperor.hmcl.gradle.l10n.UpdateTimeZoneRegions
 
 plugins {
     id("checkstyle")
     id("org.glavo.gradle-wrapper-neo") version "0.2.0"
 }
 
-group = "org.jackhuang"
+group = "org.bluesilveemperor"
 version = "3.0"
 
 subprojects {
@@ -76,7 +76,7 @@ subprojects {
     }
 }
 
-org.jackhuang.hmcl.gradle.javafx.JavaFXUtils.register(rootProject)
+org.bluesilveemperor.hmcl.gradle.javafx.JavaFXUtils.register(rootProject)
 
 defaultTasks("clean", "build")
 

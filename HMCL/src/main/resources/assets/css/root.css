@@ -1019,7 +1019,7 @@
 }
 
 .jfx-list-view .scroll-bar {
-    -fx-skin: "org.jackhuang.hmcl.ui.construct.FloatScrollBarSkin";
+    -fx-skin: "org.bluesilveemperor.hmcl.ui.construct.FloatScrollBarSkin";
 }
 
 .jfx-list-view .scroll-bar .track {
@@ -1730,7 +1730,7 @@
 }
 
 .table-view > .virtual-flow > .scroll-bar {
-    -fx-skin: "org.jackhuang.hmcl.ui.construct.FloatScrollBarSkin";
+    -fx-skin: "org.bluesilveemperor.hmcl.ui.construct.FloatScrollBarSkin";
 }
 
 .table-view > .virtual-flow > .scroll-bar .track {
@@ -1771,7 +1771,7 @@
 }
 
 .tree-view > .virtual-flow > .scroll-bar {
-    -fx-skin: "org.jackhuang.hmcl.ui.construct.FloatScrollBarSkin";
+    -fx-skin: "org.bluesilveemperor.hmcl.ui.construct.FloatScrollBarSkin";
 }
 
 .tree-view > .virtual-flow > .scroll-bar .track {
@@ -1847,7 +1847,7 @@
 }
 
 .jfx-combo-box .scroll-bar {
-    -fx-skin: "org.jackhuang.hmcl.ui.construct.FloatScrollBarSkin";
+    -fx-skin: "org.bluesilveemperor.hmcl.ui.construct.FloatScrollBarSkin";
 }
 
 .jfx-combo-box .scroll-bar .track {
@@ -1880,7 +1880,7 @@
 }
 
 .scroll-pane .scroll-bar {
-    -fx-skin: "org.jackhuang.hmcl.ui.construct.FloatScrollBarSkin";
+    -fx-skin: "org.bluesilveemperor.hmcl.ui.construct.FloatScrollBarSkin";
 }
 
 .scroll-pane .scroll-bar .track {

@@ -25,7 +25,7 @@ java.lang.NullPointerException: Rendering screen
 	at sun.reflect.NativeMethodAccessorImpl.invoke(Unknown Source)
 	at sun.reflect.DelegatingMethodAccessorImpl.invoke(Unknown Source)
 	at java.lang.reflect.Method.invoke(Unknown Source)
-	at org.jackhuang.hellominecraft.launcher.Launcher.main(Launcher.java:127)
+	at org.bluesilveemperor.hellominecraft.launcher.Launcher.main(Launcher.java:127)
 
 
 A detailed walkthrough of the error, its code path and all known details is as follows:
@@ -79,7 +79,7 @@ Stacktrace:
 	at sun.reflect.NativeMethodAccessorImpl.invoke(Unknown Source)
 	at sun.reflect.DelegatingMethodAccessorImpl.invoke(Unknown Source)
 	at java.lang.reflect.Method.invoke(Unknown Source)
-	at org.jackhuang.hellominecraft.launcher.Launcher.main(Launcher.java:127)
+	at org.bluesilveemperor.hellominecraft.launcher.Launcher.main(Launcher.java:127)
 
 -- System Details --
 Details:

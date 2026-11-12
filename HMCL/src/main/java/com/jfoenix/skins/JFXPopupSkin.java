@@ -32,8 +32,8 @@ import javafx.scene.control.Skin;
 import javafx.scene.layout.*;
 import javafx.scene.transform.Scale;
 import javafx.util.Duration;
-import org.jackhuang.hmcl.ui.animation.AnimationUtils;
-import org.jackhuang.hmcl.ui.animation.Motion;
+import org.bluesilveemperor.hmcl.ui.animation.AnimationUtils;
+import org.bluesilveemperor.hmcl.ui.animation.Motion;
 
 /// # Material Design Popup Skin
 /// TODO: REWORK

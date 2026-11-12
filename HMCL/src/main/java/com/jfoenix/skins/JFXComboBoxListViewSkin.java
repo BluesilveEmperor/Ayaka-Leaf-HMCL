@@ -29,7 +29,7 @@ import javafx.scene.paint.Paint;
 import javafx.scene.text.Text;
 import javafx.scene.transform.Scale;
 import javafx.util.Duration;
-import org.jackhuang.hmcl.ui.FXUtils;
+import org.bluesilveemperor.hmcl.ui.FXUtils;
 
 import java.util.List;
 

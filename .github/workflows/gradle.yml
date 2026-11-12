@@ -72,7 +72,7 @@ jobs:
         cd HMCL/build/libs
         ls AyakaLeafLauncher-*.jar AyakaLeafLauncher-*.sh
         head -n 1 AyakaLeafLauncher-*.sh | grep -q '^#!'
-        unzip -p AyakaLeafLauncher-*.jar META-INF/MANIFEST.MF | grep -q 'Main-Class: org.jackhuang.hmcl.Main'
+        unzip -p AyakaLeafLauncher-*.jar META-INF/MANIFEST.MF | grep -q 'Main-Class: org.bluesilveemperor.hmcl.Main'
     # GUI launch smoke. Best effort: hosted macOS runners expose a WindowServer
     # session, but a hard gate here would make the whole required macOS check
     # flaky, so a failure is surfaced without failing the job.

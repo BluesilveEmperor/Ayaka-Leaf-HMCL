@@ -1,14 +1,14 @@
-import org.jackhuang.hmcl.gradle.ci.GitHubActionUtils
-import org.jackhuang.hmcl.gradle.ci.JenkinsUtils
-import org.jackhuang.hmcl.gradle.l10n.CheckTranslations
-import org.jackhuang.hmcl.gradle.l10n.CreateLanguageList
-import org.jackhuang.hmcl.gradle.l10n.CreateLocaleNamesResourceBundle
-import org.jackhuang.hmcl.gradle.l10n.SyncTranslations
-import org.jackhuang.hmcl.gradle.l10n.UpsideDownTranslate
-import org.jackhuang.hmcl.gradle.pack.CreateDeb
-import org.jackhuang.hmcl.gradle.pack.ReleaseType
-import org.jackhuang.hmcl.gradle.utils.PropertiesUtils
-import org.jackhuang.hmcl.gradle.utils.OfficialBuildValueSource
+import org.bluesilveemperor.hmcl.gradle.ci.GitHubActionUtils
+import org.bluesilveemperor.hmcl.gradle.ci.JenkinsUtils
+import org.bluesilveemperor.hmcl.gradle.l10n.CheckTranslations
+import org.bluesilveemperor.hmcl.gradle.l10n.CreateLanguageList
+import org.bluesilveemperor.hmcl.gradle.l10n.CreateLocaleNamesResourceBundle
+import org.bluesilveemperor.hmcl.gradle.l10n.SyncTranslations
+import org.bluesilveemperor.hmcl.gradle.l10n.UpsideDownTranslate
+import org.bluesilveemperor.hmcl.gradle.pack.CreateDeb
+import org.bluesilveemperor.hmcl.gradle.pack.ReleaseType
+import org.bluesilveemperor.hmcl.gradle.utils.PropertiesUtils
+import org.bluesilveemperor.hmcl.gradle.utils.OfficialBuildValueSource
 import java.net.URI
 import java.nio.file.FileSystems
 import java.nio.file.Files
@@ -130,7 +130,7 @@ tasks.withType<JavaCompile> {
 
 tasks.checkstyleMain {
     // Third-party code is not checked
-    exclude("**/org/jackhuang/hmcl/ui/image/apng/**")
+    exclude("**/org/bluesilveemperor/hmcl/ui/image/apng/**")
 }
 
 val addOpens = listOf(
@@ -216,7 +216,7 @@ tasks.shadowJar {
     manifest.attributes(
         "Created-By" to "Copyright(c) 2013-2026 The HMCL Authors",
         "Implementation-Version" to project.version.toString(),
-        "Main-Class" to "org.jackhuang.hmcl.Main",
+        "Main-Class" to "org.bluesilveemperor.hmcl.Main",
         "Multi-Release" to "true",
         "Add-Opens" to addOpens.joinToString(" "),
         "Enable-Native-Access" to "ALL-UNNAMED",
@@ -295,7 +295,7 @@ val makeDeb = tasks.register("makeDeb", CreateDeb::class) {
 
     version.set(project.version.toString())
     releaseType.set(debChannel)
-    launcherClassName.set("org.jackhuang.hmcl.Launcher")
+    launcherClassName.set("org.bluesilveemperor.hmcl.Launcher")
     appShFile.set(layout.file(provider { artifactFile("sh") }))
     iconFile.set(layout.projectDirectory.file("image/hmcl.png"))
     outputFile.set(debFile)
