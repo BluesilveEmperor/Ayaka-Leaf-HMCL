@@ -53,7 +53,7 @@ public class ImageManagementPage extends SpinnerPane implements DecoratorPage {
 
     /// The navigation-bar state supplied by this page.
     private final ReadOnlyObjectWrapper<State> state =
-            new ReadOnlyObjectWrapper<>(new State(i18n("ayaka.images"), null, false, false, false));
+            new ReadOnlyObjectWrapper<>(State.fromTitle(i18n("ayaka.images")));
 
     /// The page content column.
     private final VBox content;

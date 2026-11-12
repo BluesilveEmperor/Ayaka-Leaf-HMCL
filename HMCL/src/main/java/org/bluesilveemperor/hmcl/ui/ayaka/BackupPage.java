@@ -53,7 +53,7 @@ public class BackupPage extends SpinnerPane implements DecoratorPage {
 
     /// The navigation-bar state supplied by this page.
     private final ReadOnlyObjectWrapper<State> state =
-            new ReadOnlyObjectWrapper<>(new State(i18n("ayaka.backup"), null, false, false, false));
+            new ReadOnlyObjectWrapper<>(State.fromTitle(i18n("ayaka.backup")));
 
     /// The page content column.
     private final VBox content;
