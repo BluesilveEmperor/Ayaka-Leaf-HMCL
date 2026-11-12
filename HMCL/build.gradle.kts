@@ -435,6 +435,78 @@ val prepareOpenjfxOfflineCacheTasks: Map<String, Task> = openjfxOfflinePlatforms
     }.get()
 }
 
+// Per platform: assemble an offline distribution jar as a copy of the regular main jar
+// plus the platform's cached OpenJFX jars (all channels) injected under
+// `assets/openjfx-offline/<platform>/`, then re-run the standard signature chain so
+// `IntegrityChecker` keeps accepting the offline jar. The regular jar bytes are never
+// modified (decision D3).
+val offlineJarTasks: List<Task> = openjfxOfflinePlatforms.map { (platform, channels) ->
+    val deps = channels.values.flatten()
+    val prepareTask = prepareOpenjfxOfflineCacheTasks.getValue(platform)
+    val cachePlatformDir = openjfxOfflineCacheDir.map { it.dir(platform) }
+    val outputFile = layout.buildDirectory.file("libs/HMCL-${project.version}-offline-$platform.jar")
+
+    tasks.register("offlineJar-$platform") {
+        group = "offline distribution"
+        description = "Assembles HMCL-${project.version}-offline-$platform.jar, a self-extracting jar embedding the $platform OpenJFX runtime"
+
+        dependsOn(tasks.jar)
+        dependsOn(prepareTask)
+
+        inputs.file(jarPath)
+        inputs.files(deps.map { cachePlatformDir.get().file(it.filename) })
+        outputs.file(outputFile)
+
+        doLast {
+            val jar = outputFile.get().asFile
+            jar.parentFile.mkdirs()
+
+            // Start from a byte copy of the regular main jar.
+            jarPath.copyTo(jar, overwrite = true)
+
+            val cacheDir = cachePlatformDir.get().asFile
+            FileSystems.newFileSystem(URI.create("jar:" + jar.toURI()), emptyMap<String, Any>()).use { zipfs ->
+                // Drop the stale signature of the base jar: it no longer matches once the
+                // embedded resources are injected, and attachSignature re-creates it below.
+                val signaturePath = zipfs.getPath("META-INF/hmcl_signature")
+                if (Files.exists(signaturePath))
+                    Files.delete(signaturePath)
+
+                for (dep in deps) {
+                    // Defensive re-verification before embedding: the build cache was
+                    // already verified by the prepare task, this guards against manual
+                    // tampering in between.
+                    val source = cacheDir.resolve(dep.filename)
+                    val actualSha1 = sha1Of(source)
+                    if (actualSha1 != dep.sha1)
+                        throw GradleException(
+                            "SHA-1 mismatch for ${platform}/${dep.filename}: expected ${dep.sha1}, but got $actualSha1"
+                        )
+                    // The zip filesystem does not create intermediate directories on copy.
+                    Files.createDirectories(zipfs.getPath("assets/openjfx-offline/$platform"))
+                    Files.copy(
+                        source.toPath(),
+                        zipfs.getPath("assets/openjfx-offline/$platform/${dep.filename}"),
+                        StandardCopyOption.REPLACE_EXISTING,
+                    )
+                }
+            }
+
+            attachSignature(jar)
+            createChecksum(jar)
+        }
+    }.get()
+}
+
+// Aggregate entry point: `gradlew :HMCL:offlineJars` builds all platforms at once.
+// Deliberately NOT wired into `build`/`assemble` so regular builds stay download-free.
+tasks.register("offlineJars") {
+    group = "offline distribution"
+    description = "Assembles HMCL-<version>-offline-<platform>.jar for all ${openjfxOfflinePlatforms.size} platforms"
+
+    dependsOn(offlineJarTasks)
+}
+
 fun parseToolOptions(options: String?): MutableList<String> {
     if (options == null)
         return mutableListOf()
