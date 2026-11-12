@@ -24,6 +24,7 @@ import org.jackhuang.hmcl.task.Schedulers;
 import org.jackhuang.hmcl.ui.Controllers;
 import org.jackhuang.hmcl.ui.FXUtils;
 import org.jackhuang.hmcl.ui.animation.AnimationUtils;
+import org.jackhuang.hmcl.ui.ayaka.LoginGate;
 import org.jackhuang.hmcl.upgrade.UpdateChecker;
 import org.jackhuang.hmcl.upgrade.UpdateHandler;
 import org.jackhuang.hmcl.util.*;
@@ -126,6 +127,11 @@ public final class Launcher extends Application {
                 Controllers.initialize(primaryStage);
 
                 UpdateChecker.init();
+
+                // The forced local-user login gate (US5): shown between the
+                // initialization and the main window, skipped when a session
+                // was restored or the account system is unavailable.
+                LoginGate.ensureAuthenticated();
 
                 primaryStage.show();
             });

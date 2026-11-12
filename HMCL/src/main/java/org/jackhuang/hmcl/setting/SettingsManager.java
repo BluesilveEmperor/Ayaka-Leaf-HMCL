@@ -4,6 +4,7 @@ package org.jackhuang.hmcl.setting;
 
 import com.google.gson.JsonObject;
 import org.jackhuang.hmcl.Metadata;
+import org.jackhuang.hmcl.ayaka.LocalAccounts;
 import org.jackhuang.hmcl.ayakaleaf.crypto.SecretBox;
 import org.jackhuang.hmcl.ayakaleaf.service.AyakaleafService;
 import org.jackhuang.hmcl.util.FileSaver;
@@ -89,6 +90,22 @@ public final class SettingsManager {
     /// The per-workspace AyakaLeaf encrypted secrets path.
     private static final Path AYAKALEAF_PRIVATE_LOCATION =
             LOCAL_PRIVATE_DIRECTORY.resolve("ayakaleaf-private.json");
+
+    /// The per-workspace local-user records path (`local-users.json`): the
+    /// public part of the local account database (profile and password
+    /// hashes, plan decision D2).
+    private static final Path LOCAL_USERS_LOCATION =
+            LOCAL_CONFIG_FILES_DIRECTORY.resolve("local-users.json");
+
+    /// The per-workspace local-user login session path: the plain-text
+    /// session marker holding the current user identifier only.
+    private static final Path LOCAL_USER_SESSION_LOCATION =
+            LOCAL_CONFIG_FILES_DIRECTORY.resolve("local-user-session.json");
+
+    /// The per-workspace Overleaf server credentials path, SecretBox-encrypted
+    /// (key = local user name, value = email/password/session cookie).
+    private static final Path AYAKALEAF_ACCOUNTS_LOCATION =
+            LOCAL_PRIVATE_DIRECTORY.resolve("ayakaleaf-accounts.json");
 
     /// The detached launcher state file helper.
     private static final JsonSettingFile<LauncherState> STATE_FILE = new JsonSettingFile<>(
@@ -208,6 +225,26 @@ public final class SettingsManager {
         return AYAKALEAF_PRIVATE_LOCATION;
     }
 
+    /// Returns the per-workspace AyakaLeaf secret key path.
+    public static Path ayakaleafSecretKeyLocation() {
+        return AYAKALEAF_SECRET_KEY_LOCATION;
+    }
+
+    /// Returns the per-workspace local-user records path.
+    public static Path localUsersLocation() {
+        return LOCAL_USERS_LOCATION;
+    }
+
+    /// Returns the per-workspace local-user login session path.
+    public static Path localUserSessionLocation() {
+        return LOCAL_USER_SESSION_LOCATION;
+    }
+
+    /// Returns the per-workspace Overleaf server credentials path.
+    public static Path ayakaleafAccountsLocation() {
+        return AYAKALEAF_ACCOUNTS_LOCATION;
+    }
+
     /// Returns the current per-workspace config directory path.
     public static Path localConfigDirectory() {
         return Metadata.HMCL_LOCAL_HOME;
@@ -266,6 +303,11 @@ public final class SettingsManager {
         launcherStateAccess = loadLauncherState();
 
         ayakaleafSettingsAccess = loadAyakaleafSettings();
+
+        // Bootstrap the local account system (US5) after the AyakaLeaf
+        // settings are bound; its own failures degrade to an unavailable
+        // account system instead of aborting startup.
+        LocalAccounts.init();
 
         if (Files.exists(Metadata.HMCL_LOCAL_HOME)) {
             checkWritable(Metadata.HMCL_LOCAL_HOME);
