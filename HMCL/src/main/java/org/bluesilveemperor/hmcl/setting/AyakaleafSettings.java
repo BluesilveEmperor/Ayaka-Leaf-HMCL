@@ -499,7 +499,8 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
         return adminLocalUserName;
     }
 
-    /// The Overleaf image reference override; empty selects the default 6.3.2 image.
+    /// The Overleaf image reference override; empty selects the default
+    /// server-pro image.
     @SerializedName("overleafImage")
     private final StringProperty overleafImage = new SimpleStringProperty("");
 

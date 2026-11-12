@@ -23,7 +23,7 @@ self-updates.*
 ## 简介
 
 AyakaLeafLauncher 是一个开源、跨平台的桌面启动器：它在本机容器环境中一键部署
-Overleaf 兼容的 LaTeX 在线工作台（Overleaf Pro 6.3.2 + git-bridge + MongoDB
+Overleaf 兼容的 LaTeX 在线工作台（Overleaf Server Pro + git-bridge + MongoDB
 三容器服务栈），并通过内置的 JavaFX WebView 工作台窗口提供开箱即用的编辑体验。
 
 核心能力：

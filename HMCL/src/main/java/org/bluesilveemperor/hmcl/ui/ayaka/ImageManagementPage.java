@@ -280,7 +280,9 @@ public class ImageManagementPage extends SpinnerPane implements DecoratorPage {
     // Tar import
     // ------------------------------------------------------------------
 
-    /// Opens the tar archive chooser for the offline import.
+    /// Opens the tar archive chooser for the offline import. Both plain and
+    /// gzipped archives are accepted because `docker load` decompresses
+    /// transparently.
     private void chooseImportArchive() {
         if (busy) {
             return;
@@ -288,7 +290,7 @@ public class ImageManagementPage extends SpinnerPane implements DecoratorPage {
         FileChooser chooser = new FileChooser();
         chooser.setTitle(i18n("ayaka.images.import"));
         chooser.getExtensionFilters().add(
-                new FileChooser.ExtensionFilter(i18n("ayaka.images.archive.tar"), "*.tar"));
+                new FileChooser.ExtensionFilter(i18n("ayaka.images.archive.tar"), "*.tar", "*.tar.gz"));
         @Nullable Path selected = Controllers.showOpenDialog(chooser);
         if (selected == null) {
             return;

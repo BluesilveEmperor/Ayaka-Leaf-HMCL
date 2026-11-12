@@ -8,9 +8,12 @@ import java.util.List;
 
 /// Names, images and probe parameters shared by the AyakaLeaf service stack.
 ///
-/// The values mirror the reference implementation (`AyakaleafService`) with the
-/// image registry switched to the ayakaleaf-pro GHCR channel pinned at 6.3.2
-/// (plan decision D2). Container names double as the service identity on the
+/// The values mirror the reference implementation (`AyakaleafService`), using
+/// the image channel of the pclce runtime distribution (plan decision D2,
+/// revised): the user-customized `sharelatex/sharelatex:server-pro` image,
+/// the ayaka-notes git-bridge sidecar at `latest`, and the stock mongo/redis
+/// images — matching the runtime bundles shipped with the pclce project.
+/// Container names double as the service identity on the
 /// engine, so they must stay stable across releases.
 @NotNullByDefault
 public final class ContainerConstants {
@@ -52,11 +55,12 @@ public final class ContainerConstants {
     public static final List<String> BASE_DATA_VOLUMES =
             List.of(VOLUME_MONGO_DATA, VOLUME_REDIS_DATA, VOLUME_OVERLEAF_DATA, VOLUME_OVERLEAF_LOGS);
 
-    /// The default Overleaf server image (pinned 6.3.2, dual-architecture on GHCR).
-    public static final String DEFAULT_OVERLEAF_IMAGE = "ghcr.io/ayaka-notes/overleaf-pro:6.3.2";
+    /// The default Overleaf server image: the user-customized Server Pro
+    /// build shipped in the pclce runtime image bundles.
+    public static final String DEFAULT_OVERLEAF_IMAGE = "sharelatex/sharelatex:server-pro";
 
-    /// The default Git-Bridge sidecar image.
-    public static final String DEFAULT_GIT_BRIDGE_IMAGE = "ghcr.io/ayaka-notes/overleaf-pro/git-bridge:6.3.2";
+    /// The default Git-Bridge sidecar image (the pclce runtime bundle tag).
+    public static final String DEFAULT_GIT_BRIDGE_IMAGE = "ghcr.io/ayaka-notes/overleaf-pro/git-bridge:latest";
 
     /// The MongoDB image.
     public static final String MONGO_IMAGE = "mongo:8.0";
