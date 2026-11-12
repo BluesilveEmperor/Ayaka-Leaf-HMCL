@@ -141,4 +141,26 @@ public final class AyakaLanguages {
     public static String displayLabel(String code) {
         return nativeNameOf(code) + " (" + code.toLowerCase(Locale.ROOT) + ")";
     }
+
+    /// Maps a Java locale onto the closest built-in server language:
+    /// Chinese variants map to `zh-CN` (the only built-in Chinese), an
+    /// exact `language-COUNTRY` code wins over the bare language, and
+    /// unmatched locales fall back to English.
+    ///
+    /// @param locale the locale to map, e.g. the launcher's UI locale
+    /// @return the canonical built-in code closest to the locale
+    public static String fromJavaLocale(Locale locale) {
+        String language = locale.getLanguage().toLowerCase(Locale.ROOT);
+        if ("zh".equals(language)) {
+            return "zh-CN";
+        }
+        String withCountry = language + "-" + locale.getCountry().toUpperCase(Locale.ROOT);
+        if (isSupported(withCountry)) {
+            return withCountry;
+        }
+        if (isSupported(language)) {
+            return language;
+        }
+        return ENGLISH;
+    }
 }

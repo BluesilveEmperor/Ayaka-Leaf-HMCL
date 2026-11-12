@@ -12,12 +12,15 @@ import javafx.scene.web.WebEngine;
 import javafx.scene.web.WebView;
 import javafx.stage.Stage;
 import org.jackhuang.hmcl.Launcher;
+import org.jackhuang.hmcl.ayakaleaf.service.AyakaLanguages;
 import org.jackhuang.hmcl.ayakaleaf.service.AyakaleafService;
 import org.jackhuang.hmcl.ayakaleaf.service.AyakaleafStatus;
 import org.jackhuang.hmcl.setting.SettingsManager;
+import org.jackhuang.hmcl.task.Schedulers;
 import org.jackhuang.hmcl.ui.Controllers;
 import org.jackhuang.hmcl.ui.FXUtils;
 import org.jackhuang.hmcl.ui.construct.MessageDialogPane;
+import org.jackhuang.hmcl.util.i18n.I18n;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
@@ -135,9 +138,20 @@ public final class WorkbenchWindow {
         stage = new Stage();
         stage.setTitle(workbenchTitle());
 
+        // The workbench opens on the port of the launcher's UI language
+        // when that language is enabled on the server, the English base
+        // port otherwise (plan decision D13 / US7).
+        String languageUrl = AyakaleafService.baseUrlForLanguage(
+                AyakaLanguages.fromJavaLocale(I18n.getLocale().getLocale()));
+        // The static switch result resets with the launcher process while
+        // the container keeps its patches: re-confirm once in the background.
+        if (!AyakaleafService.isLanguageSwitchAvailable()) {
+            Schedulers.io().execute(AyakaleafService::refreshLanguageSwitchAvailability);
+        }
+
         JFXButton externalButton = new JFXButton(i18n("ayaka.workbench.open_external"));
         externalButton.getStyleClass().add("jfx-button-border");
-        externalButton.setOnAction(event -> FXUtils.openLink(AyakaleafService.baseUrl()));
+        externalButton.setOnAction(event -> FXUtils.openLink(languageUrl));
 
         JFXButton adminButton = new JFXButton(i18n("ayaka.workbench.admin_panel"));
         adminButton.getStyleClass().add("jfx-button-border");
@@ -160,7 +174,7 @@ public final class WorkbenchWindow {
 
         installScriptInjectionHook();
         injectSessionCookie();
-        engine.load(AyakaleafService.baseUrl());
+        engine.load(languageUrl);
     }
 
     /// Returns the workbench window title: the branded application name,

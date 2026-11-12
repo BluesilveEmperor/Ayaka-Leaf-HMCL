@@ -63,6 +63,10 @@ public final class AyakaleafService {
     /// The live configuration seam, set once during launcher initialization.
     private static volatile AyakaleafConfig config;
 
+    /// Whether the interface language switch passed its last self-check;
+    /// reset at every start and re-verified once the readiness probe passes.
+    private static volatile boolean languageSwitchAvailable;
+
     /// The text formatter, bound together with the configuration; falls back
     /// to returning the raw key so an uninitialized service stays observable.
     private static volatile Localizer localizer = (key, args) -> key;
@@ -103,6 +107,38 @@ public final class AyakaleafService {
     /// Returns the local base URL of the Overleaf web UI.
     public static String baseUrl() {
         return "http://localhost:" + requireConfig().getPort();
+    }
+
+    /// Returns the local workbench entry URL for the given interface
+    /// language preference: the language's port when enabled, the base
+    /// (English) port otherwise.
+    ///
+    /// @param lang the preferred language code; normalized before lookup
+    /// @return the `http://localhost:{port}` URL of the language
+    public static String baseUrlForLanguage(String lang) {
+        AyakaleafConfig cfg = requireConfig();
+        List<String> enabled = AyakaLanguages.parseEnabled(cfg.getEnabledLanguages());
+        return "http://localhost:" + AyakaLanguages.portForLanguage(cfg.getPort(), enabled, lang);
+    }
+
+    /// Returns whether the interface language switch passed its last
+    /// self-check; the static result resets with the launcher process
+    /// while the container keeps its patches, so UIs should re-confirm a
+    /// still-running service through [refreshLanguageSwitchAvailability].
+    public static boolean isLanguageSwitchAvailable() {
+        return languageSwitchAvailable;
+    }
+
+    /// Re-runs the language-switch self-check with a short timeout so the
+    /// UI can re-confirm a still-running service after a launcher restart.
+    public static void refreshLanguageSwitchAvailability() {
+        try {
+            ContainerEngine engine = EngineDiscovery.findEngine();
+            verifyLanguageSwitch(engine, message -> {
+            }, 5_000);
+        } catch (NoEngineException missingEngine) {
+            languageSwitchAvailable = false;
+        }
     }
 
     /// Returns the Overleaf image reference in use: the configured override
@@ -258,6 +294,7 @@ public final class AyakaleafService {
     private static void doStart(ContainerEngine engine, Consumer<String> progress, CancelToken cancelToken)
             throws AyakaleafException {
         AyakaleafConfig cfg = requireConfig();
+        languageSwitchAvailable = false;
 
         progress.accept(tr("ayaka.start.step.ensure_resources"));
         ensureVolumes(engine, progress, cancelToken);
@@ -325,6 +362,38 @@ public final class AyakaleafService {
         // Readiness probe.
         progress.accept(tr("ayaka.start.step.wait_ready"));
         waitForReady(cancelToken);
+
+        // Post-start self-check of the language-switch capability: a miss
+        // only warns, the service itself stays RUNNING.
+        verifyLanguageSwitch(engine, progress, 30_000);
+    }
+
+    /// Runs the post-start self-check of the interface language switch:
+    /// the nginx Host header must forward the full host (the `$http_host`
+    /// patch, without which the web service cannot tell the language ports
+    /// apart) and the language-link patch file must exist. Any miss only
+    /// warns — the service itself stays `RUNNING`.
+    private static void verifyLanguageSwitch(ContainerEngine engine, Consumer<String> progress, int timeoutMillis) {
+        // `.` wildcards `$` so the pattern survives the exec chain.
+        EngineResult hostPatch = engine.exec(ContainerConstants.OVERLEAF_CONTAINER, List.of(
+                "sh", "-c", "grep -q 'proxy_set_header Host .http_host' /etc/nginx/sites-enabled/overleaf.conf"),
+                timeoutMillis);
+        if (!hostPatch.isSuccess()) {
+            languageSwitchAvailable = false;
+            LOG.warning("[AyakaLeaf] interface language switching unavailable: the nginx Host header patch is not in effect");
+            progress.accept(tr("ayaka.start.warn.lang_switch_host"));
+            return;
+        }
+        EngineResult langConf = engine.exec(ContainerConstants.OVERLEAF_CONTAINER, List.of(
+                "sh", "-c", "test -f /etc/nginx/conf.d/ayaka-lang.conf"), timeoutMillis);
+        if (!langConf.isSuccess()) {
+            languageSwitchAvailable = false;
+            LOG.warning("[AyakaLeaf] interface language switching unavailable: the language link patch is missing");
+            progress.accept(tr("ayaka.start.warn.lang_switch_conf"));
+            return;
+        }
+        languageSwitchAvailable = true;
+        LOG.info("[AyakaLeaf] interface language switch self-check passed");
     }
 
     /// Runs the Overleaf container, rebuilding it first when the persisted
@@ -617,6 +686,7 @@ public final class AyakaleafService {
         requireConfig();
         ContainerEngine engine = EngineDiscovery.findEngine();
         AyakaleafStatus.transitionTo(AyakaleafStatus.STOPPING);
+        languageSwitchAvailable = false;
         try {
             progress.accept(tr("ayaka.stop.step.stopping"));
             for (String name : List.of(ContainerConstants.OVERLEAF_CONTAINER, ContainerConstants.GIT_BRIDGE_CONTAINER,

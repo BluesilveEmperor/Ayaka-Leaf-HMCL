@@ -18,9 +18,11 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import org.jackhuang.hmcl.ayakaleaf.service.AyakaLanguages;
 import org.jackhuang.hmcl.setting.AyakaleafSettings;
 import org.jackhuang.hmcl.setting.SettingsManager;
 import org.jackhuang.hmcl.ui.FXUtils;
@@ -31,6 +33,7 @@ import org.jackhuang.hmcl.ui.construct.SpinnerPane;
 import org.jackhuang.hmcl.ui.decorator.DecoratorPage;
 import org.jetbrains.annotations.NotNullByDefault;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -79,6 +82,8 @@ public class AyakaSettingsPage extends SpinnerPane implements DecoratorPage {
 
         content.getChildren().addAll(
                 driftHint,
+                buildGeneralCard(settings),
+                buildLanguagesCard(settings),
                 buildRegistrationCard(settings),
                 buildGitBridgeCard(settings),
                 buildAiCard(settings),
@@ -95,6 +100,92 @@ public class AyakaSettingsPage extends SpinnerPane implements DecoratorPage {
     @Override
     public ReadOnlyObjectProperty<State> stateProperty() {
         return state.getReadOnlyProperty();
+    }
+
+    // ------------------------------------------------------------------
+    // General service settings
+    // ------------------------------------------------------------------
+
+    /// Builds the general card: the base port and the LAN access toggle.
+    ///
+    /// The port binds `en` (and the web UI as a whole) while every
+    /// additional enabled language takes the next port; changing it drifts
+    /// the container profile, so the next start rebuilds the container.
+    private ComponentList buildGeneralCard(AyakaleafSettings settings) {
+        Label title = new Label(i18n("ayaka.settings.general"));
+        title.getStyleClass().add("bold-label");
+
+        Label portLabel = new Label(i18n("ayaka.settings.general.port"));
+        JFXTextField portField = new JFXTextField(String.valueOf(settings.getPort()));
+        portField.textProperty().addListener((observable, oldValue, newValue) -> {
+            String trimmed = newValue.trim();
+            if (trimmed.isEmpty()) {
+                return;
+            }
+            try {
+                int port = Integer.parseInt(trimmed);
+                if (port >= 1 && port <= 65535) {
+                    settings.portProperty().set(port);
+                }
+            } catch (NumberFormatException ignored) {
+                // keep the last valid port until the field parses again
+            }
+        });
+        HBox portRow = new HBox(8, portLabel, portField);
+        portRow.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(portField, Priority.ALWAYS);
+
+        JFXCheckBox lanToggle = toggle("ayaka.settings.general.lan", settings.allowLanAccessProperty());
+        HintPane lanHint = new HintPane(MessageDialogPane.MessageType.WARNING);
+        lanHint.setText(i18n("ayaka.settings.general.lan.hint"));
+
+        return card(title, portRow, lanToggle, lanHint);
+    }
+
+    // ------------------------------------------------------------------
+    // Interface languages
+    // ------------------------------------------------------------------
+
+    /// Builds the interface languages card: the 18 built-in languages as
+    /// a check flow, `en` fixed first on the main port, every enabled
+    /// language taking the next port.
+    private ComponentList buildLanguagesCard(AyakaleafSettings settings) {
+        Label title = new Label(i18n("ayaka.settings.languages"));
+        title.getStyleClass().add("bold-label");
+
+        HintPane hint = new HintPane(MessageDialogPane.MessageType.INFO);
+        hint.setText(i18n("ayaka.settings.languages.hint"));
+
+        List<String> enabled = AyakaLanguages.parseEnabled(settings.getEnabledLanguages());
+        FlowPane flow = new FlowPane(12, 8);
+        for (AyakaLanguages.Language language : AyakaLanguages.SUPPORTED) {
+            boolean isEnglish = AyakaLanguages.ENGLISH.equals(language.code());
+            JFXCheckBox checkBox = new JFXCheckBox(AyakaLanguages.displayLabel(language.code()));
+            checkBox.setUserData(language.code());
+            checkBox.setSelected(isEnglish || enabled.contains(language.code()));
+            checkBox.setDisable(isEnglish);
+            checkBox.selectedProperty().addListener((observable, wasSelected, isSelected) ->
+                    writeEnabledLanguages(settings, flow));
+            flow.getChildren().add(checkBox);
+        }
+        return card(title, hint, flow);
+    }
+
+    /// Rebuilds the comma-separated enabled-languages preference from the
+    /// check flow, preserving the catalog order with `en` first.
+    private static void writeEnabledLanguages(AyakaleafSettings settings, FlowPane flow) {
+        StringBuilder csv = new StringBuilder(AyakaLanguages.ENGLISH);
+        for (Node node : flow.getChildren()) {
+            JFXCheckBox checkBox = (JFXCheckBox) node;
+            if (checkBox.isDisabled() || !checkBox.isSelected()) {
+                continue;
+            }
+            String code = (String) checkBox.getUserData();
+            if (!AyakaLanguages.ENGLISH.equals(code)) {
+                csv.append(',').append(code);
+            }
+        }
+        settings.enabledLanguagesProperty().set(csv.toString());
     }
 
     // ------------------------------------------------------------------
