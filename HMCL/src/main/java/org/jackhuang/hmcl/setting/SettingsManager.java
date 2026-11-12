@@ -17,6 +17,8 @@ import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.UnknownNullability;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -360,11 +362,31 @@ public final class SettingsManager {
         // property changes immediately and emit localized text.
         AyakaleafService.initialize(ayakaleafSettings, I18n::i18n);
 
+        // Bind the generated symbol panel patch script (US12) read from the
+        // launcher resource; an unreadable script only leaves the panel native.
+        AyakaleafService.bindSymbolPatchScript(readSymbolPatchScript());
+
         // Bind the backup service to the workspace file locations (US8) so
         // volume and full backups package every per-workspace store.
         BackupService.initialize(new BackupLocationsBinding(), I18n::i18n);
 
         return result.access();
+    }
+
+    /// Reads the generated symbol panel patch script from the launcher
+    /// resources; returns an empty string — leaving the symbol panel in its
+    /// native state — when the resource is missing or unreadable.
+    private static String readSymbolPatchScript() {
+        try (InputStream input = SettingsManager.class.getResourceAsStream("/assets/ayaka/symbol-patch.js")) {
+            if (input == null) {
+                LOG.warning("Symbol panel patch script resource not found; the symbol panel stays native");
+                return "";
+            }
+            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            LOG.warning("Failed to read the symbol panel patch script", e);
+            return "";
+        }
     }
 
     /// Loads the current per-workspace launcher settings, creating fresh defaults when absent or unreadable.

@@ -175,6 +175,14 @@ public final class WorkbenchWindow {
         installScriptInjectionHook();
         injectSessionCookie();
         engine.load(languageUrl);
+
+        // The symbol panel patch (US12) may have changed the ide bundle
+        // since the last window: consume its one-shot marker and re-load
+        // once so a previously cached pre-patch bundle is never shown.
+        if (AyakaleafService.consumeSymbolPatchCacheRefresh()) {
+            LOG.info("[AyakaLeaf] symbol panel patch changed the bundle; reloading the workbench");
+            FXUtils.runInFX(engine::reload);
+        }
     }
 
     /// Returns the workbench window title: the branded application name,

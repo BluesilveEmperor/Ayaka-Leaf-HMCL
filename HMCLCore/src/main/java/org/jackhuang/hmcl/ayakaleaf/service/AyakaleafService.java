@@ -14,6 +14,7 @@ import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.Inet4Address;
 import java.net.NetworkInterface;
@@ -32,6 +33,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
+import java.util.zip.GZIPOutputStream;
 
 import static org.jackhuang.hmcl.util.logging.Logger.LOG;
 
@@ -359,6 +361,9 @@ public final class AyakaleafService {
         progress.accept(tr("ayaka.start.step.nginx"));
         ensureNginxPatches(engine, cfg, progress, cancelToken);
 
+        // Symbol panel extension patch (10 categories); failures only warn.
+        ensureSymbolPalettePatch(engine, progress, cancelToken);
+
         // Readiness probe.
         progress.accept(tr("ayaka.start.step.wait_ready"));
         waitForReady(cancelToken);
@@ -394,6 +399,127 @@ public final class AyakaleafService {
         }
         languageSwitchAvailable = true;
         LOG.info("[AyakaLeaf] interface language switch self-check passed");
+    }
+
+    // ------------------------------------------------------------------
+    // Symbol panel patch (US12)
+    // ------------------------------------------------------------------
+
+    /// The generated symbol panel patch script, bound from the launcher
+    /// module resource at initialization; empty disables the patch.
+    private static volatile String symbolPatchScript = "";
+
+    /// Whether the last symbol panel patch run changed the bundle content;
+    /// consumed once by the workbench window to refresh stale editor assets.
+    private static volatile boolean symbolPatchChanged;
+
+    /// Binds the generated symbol panel patch script read from the launcher
+    /// resource (`assets/ayaka/symbol-patch.js`, produced by the reference
+    /// project's `tools/ayakaleaf` generator).
+    ///
+    /// @param script the self-contained node patch script; empty leaves the
+    ///               symbol panel in its native state
+    public static void bindSymbolPatchScript(String script) {
+        symbolPatchScript = script;
+    }
+
+    /// Takes and clears the one-shot "the symbol panel patch changed the
+    /// bundle" marker, for the workbench window to refresh cached editor
+    /// assets so the patched symbol panel becomes visible.
+    public static boolean consumeSymbolPatchCacheRefresh() {
+        boolean changed = symbolPatchChanged;
+        symbolPatchChanged = false;
+        return changed;
+    }
+
+    /// Ensures the in-container symbol panel patch is applied (idempotent,
+    /// run on every start): the patch extends Overleaf's native symbol
+    /// panel to LaTeX-Workshop's 10 Chinese-labelled categories (merging the
+    /// native 5-category symbols). The script is gzip+base64 encoded and
+    /// appended into the container in 20,000-character chunks through
+    /// repeated exec calls — under the host command-line length limits —
+    /// then decoded and executed with node. Failures retry twice and only
+    /// warn afterwards: the service keeps starting and the panel falls back
+    /// to its native state.
+    private static void ensureSymbolPalettePatch(ContainerEngine engine, Consumer<String> progress, CancelToken cancelToken) {
+        String script = symbolPatchScript;
+        if (script == null || script.isEmpty()) {
+            LOG.warning("[AyakaLeaf] symbol panel patch script missing; the symbol panel stays native");
+            return;
+        }
+
+        byte[] raw = script.getBytes(StandardCharsets.UTF_8);
+        ByteArrayOutputStream compressed = new ByteArrayOutputStream();
+        try (GZIPOutputStream gzip = new GZIPOutputStream(compressed)) {
+            gzip.write(raw);
+        } catch (IOException e) {
+            LOG.warning("[AyakaLeaf] symbol panel patch compression failed; the symbol panel stays native", e);
+            return;
+        }
+        String payload = Base64.getEncoder().encodeToString(compressed.toByteArray());
+        final int chunkSize = 20_000;
+
+        progress.accept(tr("ayaka.start.step.symbol_patch"));
+        for (int attempt = 0; ; attempt++) {
+            cancelToken.throwIfCancelled();
+            boolean uploadFailed = false;
+            for (int i = 0; i < payload.length(); i += chunkSize) {
+                String chunk = payload.substring(i, Math.min(chunkSize, payload.length() - i));
+                String redirect = i == 0 ? ">" : ">>";
+                EngineResult upload = engine.exec(ContainerConstants.OVERLEAF_CONTAINER,
+                        List.of("sh", "-c", "echo " + chunk + " " + redirect + " /tmp/ayaka-symbol-patch.b64"), 60_000);
+                if (!upload.isSuccess()) {
+                    uploadFailed = true;
+                    break;
+                }
+            }
+            if (uploadFailed) {
+                if (attempt >= 2) {
+                    LOG.warning("[AyakaLeaf] symbol panel patch upload failed; the symbol panel stays native");
+                    progress.accept(tr("ayaka.start.warn.symbol_patch_upload"));
+                    return;
+                }
+                sleep(2_000);
+                continue;
+            }
+
+            EngineResult run = engine.exec(ContainerConstants.OVERLEAF_CONTAINER,
+                    List.of("sh", "-c",
+                            "base64 -d /tmp/ayaka-symbol-patch.b64 | gunzip > /tmp/ayaka-symbol-patch.js"
+                                    + " && node /tmp/ayaka-symbol-patch.js"),
+                    120_000);
+            if (run.isSuccess()) {
+                LOG.info("[AyakaLeaf] symbol panel patch applied: " + run.stdout().trim());
+                tryMarkSymbolPatchChanged(run.stdout());
+                return;
+            }
+            if (attempt >= 2) {
+                // A failed patch never blocks the start: the symbol panel
+                // falls back to its native categories.
+                LOG.warning("[AyakaLeaf] symbol panel patch execution failed; the symbol panel stays native: "
+                        + run.getErrorText());
+                progress.accept(tr("ayaka.start.warn.symbol_patch_execute"));
+                return;
+            }
+            sleep(2_000);
+        }
+    }
+
+    /// Parses the patch script output and sets the one-shot marker when the
+    /// bundle content changed, so the workbench refreshes its caches; a
+    /// parse failure only skips the marker.
+    private static void tryMarkSymbolPatchChanged(String stdout) {
+        try {
+            JsonElement root = JsonParser.parseString(stdout.trim());
+            if (root.isJsonObject()) {
+                JsonElement changed = root.getAsJsonObject().get("changed");
+                if (changed != null && changed.isJsonPrimitive() && changed.getAsBoolean()) {
+                    symbolPatchChanged = true;
+                }
+            }
+        } catch (JsonParseException | IllegalStateException ignored) {
+            // Unexpected output only skips the cache refresh marker.
+        }
     }
 
     /// Runs the Overleaf container, rebuilding it first when the persisted
