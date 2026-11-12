@@ -312,6 +312,26 @@ tasks.build {
     dependsOn(makeDeb)
 }
 
+// Fallback repository for the offline OpenJFX resolution below: some
+// `org.glavo.hmcl.openjfx` artifacts (e.g. the 17.0.8-loongarch64 channel) publish
+// a POM whose parent POM was never uploaded to Maven Central, so metadata-based
+// resolution fails even though the jar itself is available there. The `artifact()`
+// metadata source skips POM parsing and fetches the jar directly, mirroring the
+// runtime's direct-URL download of the same files. The content filter keeps this
+// repository from serving anything but the affected group.
+repositories {
+    maven {
+        name = "OpenjfxArtifactOnly"
+        url = uri(System.getenv("MAVEN_CENTRAL_REPO").takeUnless { it.isNullOrBlank() } ?: "https://repo.maven.apache.org/maven2")
+        metadataSources {
+            artifact()
+        }
+        content {
+            includeGroup("org.glavo.hmcl.openjfx")
+        }
+    }
+}
+
 // ----------------------------------------------------------------------------
 // Offline distribution jars (self-extracting jars with embedded OpenJFX)
 //
