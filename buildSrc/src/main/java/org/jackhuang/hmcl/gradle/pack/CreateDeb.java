@@ -213,11 +213,11 @@ public abstract class CreateDeb extends DefaultTask {
         return """
                 Package: %s
                 Version: %s
-                Section: games
+                Section: text
                 Priority: optional
                 Architecture: all
                 Installed-Size: %d
-                Maintainer: Glavo <zjx001202@gmail.com>
+                Maintainer: BluesilveEmperor <akme129562@163.com>
                 Description: AyakaLeaf Launcher - self-hosted Ayakaleaf Pro LaTeX workbench
                 Homepage: https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL
                 """.formatted(getCurrentType().getPackageName(), getVersion().get(), Math.max(installedSize, 1)) + "\n";
