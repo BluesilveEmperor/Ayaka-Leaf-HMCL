@@ -11,9 +11,7 @@
 <!-- #PROPERTY NAME=BADGES -->
 <div align="center">
 
-[![GitHub](https://img.shields.io/badge/GitHub-repo-blue?style=flat-square&logo=github)](https://github.com/HMCL-dev/HMCL)
-[![CNB](https://img.shields.io/badge/CNB-mirror-ff6200?style=flat-square&logo=cloudnativebuild)](https://cnb.cool/HMCL-dev/HMCL)
-[![Gitee](https://img.shields.io/badge/Gitee-mirror-c71d23?style=flat-square&logo=gitee)](https://gitee.com/huanghongxun/HMCL)
+[![GitHub](https://img.shields.io/badge/GitHub-repo-blue?style=flat-square&logo=github)](https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL)
 
 [![QQ Group](https://img.shields.io/badge/QQ-gray?style=flat-square&logo=qq&logoColor=ffffff)](https://docs.hmcl.net/groups.html)
 [![Discord](https://img.shields.io/badge/Discord-gray?style=flat-square&logo=discord)](https://discord.gg/jVvC7HfM6U)
@@ -42,8 +40,7 @@ HMCL 跨域廣矣。Windows、Linux、macOS、FreeBSD 諸常見械綱，x86、AR
 可從下述諸途得 HMCL：
 
 - [HMCL 官方網站](https://hmcl.huangyuhui.net/download)
-- [GitHub Release](https://github.com/HMCL-dev/HMCL/releases)
-- [CNB Release](https://cnb.cool/HMCL-dev/HMCL/-/releases)
+- [GitHub Release](https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL/releases)
 
 ## 與貢
 
@@ -51,8 +48,8 @@ HMCL 乃社群共驅之開源項目，迎諸君獻碼或建言。
 
 參與之道如下：
 
-- 於 GitHub 上[創建 Issue](https://github.com/HMCL-dev/HMCL/issues/new/choose)，以報謬誤或求功能。
-- 於 GitHub 上 Fork 倉庫，並[提交 Pull Request](https://github.com/HMCL-dev/HMCL/compare)，以貢代碼。
+- 於 GitHub 上[創建 Issue](https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL/issues/new/choose)，以報謬誤或求功能。
+- 於 GitHub 上 Fork 倉庫，並[提交 Pull Request](https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL/compare)，以貢代碼。
 
 貢獻之前，請閱[貢獻指南](./Contributing_zh_Hant.md)，中含：
 
@@ -63,7 +60,7 @@ HMCL 乃社群共驅之開源項目，迎諸君獻碼或建言。
 
 自乙未年（2015）始，百四十余人參與 HMCL，謝其勤勞！
 
-[![Contributors](https://contrib.rocks/image?repo=HMCL-dev/HMCL&max=200)](https://github.com/HMCL-dev/HMCL/graphs/contributors)
+[![Contributors](https://contrib.rocks/image?repo=BluesilveEmperor/Ayaka-Leaf-HMCL&max=200)](https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL/graphs/contributors)
 
 ## 開源之約
 

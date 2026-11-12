@@ -54,10 +54,10 @@ OpenJDK 64-Bit Server VM (build 25+37-LTS, mixed mode, sharing)
 
 - 透過 [Git](https://git-scm.com/downloads) 可以獲取最新原始碼:
   ```shell
-  git clone https://github.com/HMCL-dev/HMCL.git
+  git clone https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL.git
   cd HMCL
   ```
-- 從 [GitHub Release 頁面](https://github.com/HMCL-dev/HMCL/releases)可以手動下載特定版本的原始碼。
+- 從 [GitHub Release 頁面](https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL/releases)可以手動下載特定版本的原始碼。
 
 ### 構建 HMCL
 

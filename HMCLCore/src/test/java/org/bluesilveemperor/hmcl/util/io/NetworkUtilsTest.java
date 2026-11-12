@@ -64,7 +64,7 @@ public class NetworkUtilsTest {
     @Test
     public void testEncodeLocation() {
         assertEquals("https://github.com", encodeLocation("https://github.com"));
-        assertEquals("https://github.com/HMCL-dev/HMCL/commits?author=Glavo", encodeLocation("https://github.com/HMCL-dev/HMCL/commits?author=Glavo"));
+        assertEquals("https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL/commits?author=BluesilveEmperor", encodeLocation("https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL/commits?author=BluesilveEmperor"));
         assertEquals("https://www.example.com/file%20with%20space", encodeLocation("https://www.example.com/file with space"));
         assertEquals("https://www.example.com/file%20with%20space", encodeLocation("https://www.example.com/file%20with%20space"));
         assertEquals("https://www.example.com/%5Bfile%5D", encodeLocation("https://www.example.com/[file]"));

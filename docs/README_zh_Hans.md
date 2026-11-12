@@ -11,9 +11,7 @@
 <!-- #PROPERTY NAME=BADGES -->
 <div align="center">
 
-[![GitHub](https://img.shields.io/badge/GitHub-repo-blue?style=flat-square&logo=github)](https://github.com/HMCL-dev/HMCL)
-[![CNB](https://img.shields.io/badge/CNB-mirror-ff6200?style=flat-square&logo=cloudnativebuild)](https://cnb.cool/HMCL-dev/HMCL)
-[![Gitee](https://img.shields.io/badge/Gitee-mirror-c71d23?style=flat-square&logo=gitee)](https://gitee.com/huanghongxun/HMCL)
+[![GitHub](https://img.shields.io/badge/GitHub-repo-blue?style=flat-square&logo=github)](https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL)
 
 [![QQ Group](https://img.shields.io/badge/QQ-gray?style=flat-square&logo=qq&logoColor=ffffff)](https://docs.hmcl.net/groups.html)
 [![Discord](https://img.shields.io/badge/Discord-gray?style=flat-square&logo=discord)](https://discord.gg/jVvC7HfM6U)
@@ -41,8 +39,7 @@ HMCL 有着强大的跨平台能力。它不仅支持 Windows、Linux、macOS、
 你可以从这些渠道下载 HMCL：
 
 - [HMCL 官方网站](https://hmcl.huangyuhui.net/download)
-- [GitHub Release](https://github.com/HMCL-dev/HMCL/releases)
-- [CNB Release](https://cnb.cool/HMCL-dev/HMCL/-/releases)
+- [GitHub Release](https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL/releases)
 
 ## 参与贡献
 
@@ -50,8 +47,8 @@ HMCL 是一个社区驱动的开源项目，欢迎任何人参与贡献代码或
 
 你可以通过以下方式参与 HMCL 的开发：
 
-- 通过在 GitHub 上[创建 Issue](https://github.com/HMCL-dev/HMCL/issues/new/choose) 来报告 Bug 或提出功能请求。
-- 通过在 GitHub 上 Fork 仓库并[提交 Pull Request](https://github.com/HMCL-dev/HMCL/compare) 来贡献代码。
+- 通过在 GitHub 上[创建 Issue](https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL/issues/new/choose) 来报告 Bug 或提出功能请求。
+- 通过在 GitHub 上 Fork 仓库并[提交 Pull Request](https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL/compare) 来贡献代码。
 
 在参与贡献前，请阅读[贡献指南](./Contributing_zh_Hans.md)，其中包含以下内容：
 
@@ -62,7 +59,7 @@ HMCL 是一个社区驱动的开源项目，欢迎任何人参与贡献代码或
 
 自 2015 年以来，HMCL 已经有超过 140 位贡献者参与其中，感谢他们的辛勤付出！
 
-[![Contributors](https://contrib.rocks/image?repo=HMCL-dev/HMCL&max=200)](https://github.com/HMCL-dev/HMCL/graphs/contributors)
+[![Contributors](https://contrib.rocks/image?repo=BluesilveEmperor/Ayaka-Leaf-HMCL&max=200)](https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL/graphs/contributors)
 
 ## 开源协议
 
@@ -73,6 +70,6 @@ HMCL 是一个社区驱动的开源项目，欢迎任何人参与贡献代码或
 1. 当你分发该程序的修改版本时，你必须以一种合理的方式修改该程序的名称或版本号，以示其与原始版本不同。(
    依据 [GPLv3, 7(c)](https://github.com/HMCL-dev/HMCL/blob/11820e31a85d8989e41d97476712b07e7094b190/LICENSE#L372-L374))
 
-   该程序的名称及版本号可在 [此处](https://github.com/HMCL-dev/HMCL/blob/86529c6f15b3be54ed8d89ece47566cf57f43eb7/HMCL/src/main/java/org/bluesilveemperor/hmcl/Metadata.java#L36-L38) 修改。
+   该程序的名称及版本号可在 [此处](https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL/blob/main/HMCL/src/main/java/org/bluesilveemperor/hmcl/Metadata.java#L36-L38) 修改。
 
 2. 你不得移除该程序所显示的版权声明。(依据 [GPLv3, 7(b)](https://github.com/HMCL-dev/HMCL/blob/11820e31a85d8989e41d97476712b07e7094b190/LICENSE#L368-L370))

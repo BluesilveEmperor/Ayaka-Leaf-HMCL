@@ -11,9 +11,7 @@
 <!-- #PROPERTY NAME=BADGES -->
 <div align="center">
 
-[![GitHub](https://img.shields.io/badge/GitHub-repo-blue?style=flat-square&logo=github)](https://github.com/HMCL-dev/HMCL)
-[![CNB](https://img.shields.io/badge/CNB-mirror-ff6200?style=flat-square&logo=cloudnativebuild)](https://cnb.cool/HMCL-dev/HMCL)
-[![Gitee](https://img.shields.io/badge/Gitee-mirror-c71d23?style=flat-square&logo=gitee)](https://gitee.com/huanghongxun/HMCL)
+[![GitHub](https://img.shields.io/badge/GitHub-repo-blue?style=flat-square&logo=github)](https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL)
 
 [![QQ Group](https://img.shields.io/badge/QQ-gray?style=flat-square&logo=qq&logoColor=ffffff)](https://docs.hmcl.net/groups.html)
 [![Discord](https://img.shields.io/badge/Discord-gray?style=flat-square&logo=discord)](https://discord.gg/jVvC7HfM6U)
@@ -41,8 +39,7 @@ HMCL має чудові кросплатформні можливості. Ві
 Ви можете завантажити HMCL з таких джерел:
 
 - [Офіційний сайт HMCL](https://hmcl.huangyuhui.net/download)
-- [GitHub Release](https://github.com/HMCL-dev/HMCL/releases)
-- [CNB Release](https://cnb.cool/HMCL-dev/HMCL/-/releases)
+- [GitHub Release](https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL/releases)
 
 ## Внесок
 
@@ -50,8 +47,8 @@ HMCL — це відкритий проект, який розвиває спі�
 
 Ви можете допомогти розробці HMCL такими способами:
 
-- Повідомляйте про помилки або пропонуйте нові функції, [створивши issue](https://github.com/HMCL-dev/HMCL/issues/new/choose) на GitHub.
-- Додавайте код, зробивши fork репозиторію на GitHub і [надіславши pull request](https://github.com/HMCL-dev/HMCL/compare).
+- Повідомляйте про помилки або пропонуйте нові функції, [створивши issue](https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL/issues/new/choose) на GitHub.
+- Додавайте код, зробивши fork репозиторію на GitHub і [надіславши pull request](https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL/compare).
 
 Перед участю прочитайте [посібник для учасників](./Contributing.md), який містить таке:
 
@@ -62,7 +59,7 @@ HMCL — це відкритий проект, який розвиває спі�
 
 З 2015 року в розробці HMCL взяли участь понад 140 людей. Дякуємо за вашу працю!
 
-[![Contributors](https://contrib.rocks/image?repo=HMCL-dev/HMCL&max=200)](https://github.com/HMCL-dev/HMCL/graphs/contributors)
+[![Contributors](https://contrib.rocks/image?repo=BluesilveEmperor/Ayaka-Leaf-HMCL&max=200)](https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL/graphs/contributors)
 
 ## Ліцензія
 
