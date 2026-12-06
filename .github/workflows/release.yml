@@ -217,11 +217,15 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           cd dist
+          # The release job never checks out the repository, so the target
+          # repo must be named explicitly; gh cannot infer it without a git
+          # working tree.
           gh release create "$GITHUB_REF_NAME" \
             AyakaLeafLauncher-*.jar AyakaLeafLauncher-*.jar.sha256 \
             AyakaLeafLauncher-*.exe AyakaLeafLauncher-*.exe.sha256 \
             AyakaLeafLauncher-*.sh AyakaLeafLauncher-*.sh.sha256 \
             AyakaLeafLauncher-*.deb AyakaLeafLauncher-*.deb.sha256 \
             collablite-*.zip collablite-*.zip.sha256 \
+            --repo "$GITHUB_REPOSITORY" \
             --title "AyakaLeafLauncher $VERSION" \
             --generate-notes
