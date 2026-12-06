@@ -10,6 +10,7 @@ import org.bluesilveemperor.hmcl.util.platform.OperatingSystem;
 import org.bluesilveemperor.hmcl.util.tree.ZipFileTree;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -31,6 +32,17 @@ public final class CompressingUtils {
             .filter(it -> "jar".equalsIgnoreCase(it.getScheme()))
             .findFirst()
             .orElse(null);
+
+    /// Whether the platform's native charset combines bytes into multi-byte
+    /// sequences. Single-byte charsets map every byte independently and
+    /// therefore decode almost any byte sequence, so they must not be tried
+    /// before the discriminating multi-byte candidates.
+    private static final boolean NATIVE_CHARSET_IS_MULTIBYTE = hasMultiByteSequences(OperatingSystem.NATIVE_CHARSET);
+
+    /// Filename charset candidates in priority order. The native charset is
+    /// tried right after UTF-8 only when it is multi-byte; single-byte native
+    /// charsets keep their regular positions in the list below.
+    private static final @Unmodifiable List<String> FILENAME_ENCODING_CANDIDATES = buildFilenameEncodingCandidates();
 
     /// Prevents instantiation of this utility class.
     private CompressingUtils() {
@@ -60,6 +72,8 @@ public final class CompressingUtils {
     ///
     /// Statistical sampling is bounded, but charset validation covers every
     /// unmarked entry and resets decoder state between filenames.
+    /// The native charset participates only when it is multi-byte, so the
+    /// result does not depend on the platform's single-byte charsets.
     static Charset findSuitableEncoding(ZipArchiveReader zipFile) {
         @Nullable List<byte[]> rawNames = null;
 
@@ -80,32 +94,10 @@ public final class CompressingUtils {
         if (rawNames == null)
             return StandardCharsets.UTF_8;
 
-        String[] candidates = {
-                "UTF-8",
-                OperatingSystem.NATIVE_CHARSET.name(),
-                "GB18030",
-                "Big5",
-                "Shift_JIS",
-                "EUC-JP",
-                "ISO-2022-JP",
-                "EUC-KR",
-                "ISO-2022-KR",
-                "KOI8-R",
-                "windows-1251",
-                "x-MacCyrillic",
-                "IBM855",
-                "IBM866",
-                "windows-1252",
-                "ISO-8859-1",
-                "ISO-8859-5",
-                "ISO-8859-7",
-                "ISO-8859-8"
-        };
-
         CharBuffer cb = CharBuffer.allocate(128);
 
         loop:
-        for (String candidate : candidates) {
+        for (String candidate : FILENAME_ENCODING_CANDIDATES) {
             Charset charset;
 
             try {
@@ -137,6 +129,73 @@ public final class CompressingUtils {
         }
 
         return StandardCharsets.UTF_8;
+    }
+
+    /// Builds the priority-ordered filename charset candidate list.
+    ///
+    /// UTF-8 is always first, followed by the native charset only when it is
+    /// multi-byte (see [#NATIVE_CHARSET_IS_MULTIBYTE]), then by the fixed
+    /// statistical candidates.
+    private static @Unmodifiable List<String> buildFilenameEncodingCandidates() {
+        List<String> candidates = new ArrayList<>();
+        candidates.add("UTF-8");
+        if (NATIVE_CHARSET_IS_MULTIBYTE)
+            candidates.add(OperatingSystem.NATIVE_CHARSET.name());
+        candidates.addAll(List.of(
+                "GB18030",
+                "Big5",
+                "Shift_JIS",
+                "EUC-JP",
+                "ISO-2022-JP",
+                "EUC-KR",
+                "ISO-2022-KR",
+                "KOI8-R",
+                "windows-1251",
+                "x-MacCyrillic",
+                "IBM855",
+                "IBM866",
+                "windows-1252",
+                "ISO-8859-1",
+                "ISO-8859-5",
+                "ISO-8859-7",
+                "ISO-8859-8"
+        ));
+        return List.copyOf(candidates);
+    }
+
+    /// Returns `true` when the charset combines bytes into multi-byte
+    /// sequences, detected by a byte that is malformed on its own but becomes
+    /// decodable when followed by another byte. Single-byte charsets map every
+    /// byte independently, so they never satisfy this test.
+    private static boolean hasMultiByteSequences(Charset charset) {
+        CharsetDecoder prober = charset.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT);
+
+        for (int lead = 0x80; lead <= 0xFF; lead++) {
+            if (decodesFully(prober, new byte[]{(byte) lead}))
+                continue;
+
+            for (int trail = 0x20; trail <= 0xFF; trail++) {
+                if (decodesFully(prober, new byte[]{(byte) lead, (byte) trail}))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// Returns `true` when the decoder accepts the complete input in a single
+    /// pass with malformed and unmappable input reported as errors. The
+    /// decoder is reset first, so the check is stateless and reusable.
+    private static boolean decodesFully(CharsetDecoder decoder, byte[] bytes) {
+        decoder.reset();
+        try {
+            decoder.decode(ByteBuffer.wrap(bytes));
+            return true;
+        } catch (CharacterCodingException e) {
+            return false;
+        }
     }
 
     /// Opens an owning ZIP tree using detected filename encoding.
