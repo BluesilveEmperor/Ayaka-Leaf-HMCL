@@ -92,7 +92,9 @@ jobs:
           MICROSOFT_AUTH_ID: ${{ secrets.MICROSOFT_AUTH_ID }}
           CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
       # Distribution artifacts are platform independent; collect them from the
-      # linux-x86_64 leg only, together with their SHA-256 sidecars.
+      # linux-x86_64 leg only, together with their SHA-256 sidecars. The
+      # default (archived) upload mode is required here: `archive: false`
+      # accepts only a single file, but this step uploads eight.
       - name: Upload distribution
         if: matrix.platform == 'linux-x86_64'
         uses: actions/upload-artifact@v7
@@ -107,7 +109,6 @@ jobs:
             HMCL/build/libs/AyakaLeafLauncher-*.sh.sha256
             HMCL/build/libs/AyakaLeafLauncher-*.deb
             HMCL/build/libs/AyakaLeafLauncher-*.deb.sha256
-          archive: false
       # CollabLite is platform-specific (a jlink image plus that platform's
       # EasyTier binaries), so each of its three target platforms is packaged
       # on the matching matrix leg and uploaded separately; the release job
@@ -122,6 +123,8 @@ jobs:
           esac
         env:
           JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+      # Archived (default) upload mode: `archive: false` accepts only a
+      # single file, but this step uploads the package and its sidecar.
       - name: Upload CollabLite distribution
         if: matrix.platform == 'windows-x86_64' || matrix.platform == 'macos-arm64' || matrix.platform == 'linux-x86_64'
         uses: actions/upload-artifact@v7
@@ -130,7 +133,6 @@ jobs:
           path: |
             CollabLite/build/distribution/*.zip
             CollabLite/build/distribution/*.sha256
-          archive: false
 
   # Runs only when the build job succeeded. A failure on a required
   # (Linux/macOS) leg fails the build job and skips the release; the
