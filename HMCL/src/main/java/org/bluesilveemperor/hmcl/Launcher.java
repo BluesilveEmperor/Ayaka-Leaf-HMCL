@@ -18,6 +18,7 @@ import javafx.scene.control.ButtonType;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.util.Duration;
+import org.bluesilveemperor.hmcl.ayakaleaf.envcheck.EnvironmentCheckService;
 import org.bluesilveemperor.hmcl.setting.*;
 import org.bluesilveemperor.hmcl.task.AsyncTaskExecutor;
 import org.bluesilveemperor.hmcl.task.Schedulers;
@@ -134,6 +135,15 @@ public final class Launcher extends Application {
                 LoginGate.ensureAuthenticated();
 
                 primaryStage.show();
+
+                // First-launch environment self-check guidance (US10): jump
+                // to the self-check page automatically exactly once per
+                // workspace (FR-040); later entries go through the service
+                // dashboard sidebar.
+                if (!EnvironmentCheckService.isFirstRunGuided()) {
+                    EnvironmentCheckService.markFirstRunGuided();
+                    Controllers.navigate(Controllers.getEnvironmentPage());
+                }
             });
         } catch (Throwable e) {
             CRASH_REPORTER.uncaughtException(Thread.currentThread(), e);

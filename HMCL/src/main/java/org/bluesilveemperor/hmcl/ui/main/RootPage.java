@@ -32,6 +32,14 @@ public class RootPage extends DecoratorAnimatedPage implements DecoratorPage {
         serviceItem.setTitle(i18n("ayaka.service"));
         serviceItem.setOnAction(e -> Controllers.navigate(Controllers.getRootPage()));
 
+        // the environment self-check entry (US10): opens the per-engine
+        // check page with repair guidance; manual entry besides the
+        // first-launch auto jump (FR-040).
+        AdvancedListItem environmentItem = new AdvancedListItem();
+        environmentItem.setLeftIcon(SVG.CHECK_CIRCLE);
+        environmentItem.setTitle(i18n("ayaka.envcheck"));
+        environmentItem.setOnAction(e -> Controllers.navigate(Controllers.getEnvironmentPage()));
+
         // second item in left sidebar: the local-user account center
         AdvancedListItem accountItem = new AdvancedListItem();
         accountItem.setLeftIcon(SVG.PERSON);
@@ -50,19 +58,37 @@ public class RootPage extends DecoratorAnimatedPage implements DecoratorPage {
         backupItem.setTitle(i18n("ayaka.backup"));
         backupItem.setOnAction(e -> Controllers.navigate(Controllers.getBackupPage()));
 
-        // fifth item in left sidebar: remote collaboration
+        // fifth item in left sidebar: the built-in Chinese template library
+        AdvancedListItem templatesItem = new AdvancedListItem();
+        templatesItem.setLeftIcon(SVG.STYLE);
+        templatesItem.setTitle(i18n("ayaka.templates"));
+        templatesItem.setOnAction(e -> Controllers.navigate(Controllers.getTemplateLibraryPage()));
+
+        // sixth item in left sidebar: TeX package management
+        AdvancedListItem packagesItem = new AdvancedListItem();
+        packagesItem.setLeftIcon(SVG.EXTENSION);
+        packagesItem.setTitle(i18n("ayaka.packages"));
+        packagesItem.setOnAction(e -> Controllers.navigate(Controllers.getPackagePage()));
+
+        // seventh item in left sidebar: local-folder sync bindings
+        AdvancedListItem folderSyncItem = new AdvancedListItem();
+        folderSyncItem.setLeftIcon(SVG.FOLDER);
+        folderSyncItem.setTitle(i18n("ayaka.sync"));
+        folderSyncItem.setOnAction(e -> Controllers.navigate(Controllers.getFolderSyncPage()));
+
+        // eighth item in left sidebar: remote collaboration
         AdvancedListItem collabItem = new AdvancedListItem();
         collabItem.setLeftIcon(SVG.PUBLIC);
         collabItem.setTitle(i18n("ayaka.collab"));
         collabItem.setOnAction(e -> Controllers.navigate(Controllers.getCollabPage()));
 
-        // sixth item in left sidebar: AyakaLeaf service settings (Pro switches, registration policy)
+        // ninth item in left sidebar: AyakaLeaf service settings (Pro switches, registration policy)
         AdvancedListItem ayakaSettingsItem = new AdvancedListItem();
         ayakaSettingsItem.setLeftIcon(SVG.TUNE);
         ayakaSettingsItem.setTitle(i18n("ayaka.settings"));
         ayakaSettingsItem.setOnAction(e -> Controllers.navigate(Controllers.getAyakaSettingsPage()));
 
-        // sixth item in left sidebar: launcher settings
+        // tenth item in left sidebar: launcher settings
         AdvancedListItem launcherSettingsItem = new AdvancedListItem();
         launcherSettingsItem.setLeftIcon(SVG.SETTINGS);
         launcherSettingsItem.setTitle(i18n("settings"));
@@ -76,11 +102,15 @@ public class RootPage extends DecoratorAnimatedPage implements DecoratorPage {
         getSidebar()
                 .startCategory(i18n("ayaka.service").toUpperCase(Locale.ROOT))
                 .add(serviceItem)
+                .add(environmentItem)
                 .startCategory(i18n("ayaka.account").toUpperCase(Locale.ROOT))
                 .add(accountItem)
                 .startCategory(i18n("ayaka.manage").toUpperCase(Locale.ROOT))
                 .add(imageItem)
                 .add(backupItem)
+                .add(templatesItem)
+                .add(packagesItem)
+                .add(folderSyncItem)
                 .add(collabItem)
                 .add(ayakaSettingsItem)
                 .startCategory(i18n("settings").toUpperCase(Locale.ROOT))

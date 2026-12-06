@@ -13,14 +13,13 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import org.bluesilveemperor.hmcl.ayaka.LocalAccounts;
-import org.bluesilveemperor.hmcl.ayakaleaf.account.OverleafAccountException;
-import org.bluesilveemperor.hmcl.ayakaleaf.account.OverleafAccountService;
 import org.bluesilveemperor.hmcl.ayakaleaf.localuser.LocalUser;
 import org.bluesilveemperor.hmcl.ayakaleaf.localuser.LocalUserResult;
 import org.bluesilveemperor.hmcl.ayakaleaf.localuser.LocalUserService;
 import org.bluesilveemperor.hmcl.ayakaleaf.localuser.LocalUserSession;
 import org.bluesilveemperor.hmcl.setting.StyleSheets;
 import org.bluesilveemperor.hmcl.task.Schedulers;
+import org.bluesilveemperor.hmcl.ui.Controllers;
 import org.bluesilveemperor.hmcl.ui.FXUtils;
 import org.bluesilveemperor.hmcl.ui.construct.HintPane;
 import org.bluesilveemperor.hmcl.ui.construct.MessageDialogPane;
@@ -92,6 +91,9 @@ public final class LoginGate {
         stage.initModality(Modality.APPLICATION_MODAL);
         stage.setResizable(false);
         stage.setOnCloseRequest(event -> event.consume());
+        // The gate is a standalone window; apply the application icon so its
+        // title bar matches the main window instead of the default one.
+        FXUtils.setIcon(stage);
 
         VBox body = new VBox(10);
         body.setPadding(new Insets(8));
@@ -143,6 +145,20 @@ public final class LoginGate {
             return;
         }
         new LoginGate(currentSession).stage.showAndWait();
+    }
+
+    /// Shows the switch-user password dialog (US9, FR-037): verifies the
+    /// target user's password, then re-authenticates the session as that
+    /// user — the registered user-switch listeners apply the namespace
+    /// swap, close the workbench of the previous user and provision the
+    /// new user's server account.
+    ///
+    /// @param target the enabled local user to switch to
+    public static void switchUser(LocalUser target) {
+        if (!LocalAccounts.isInitialized()) {
+            return;
+        }
+        new SwitchUserDialog(target).stage.showAndWait();
     }
 
     /// Applies the current mode to the visible controls.
@@ -237,9 +253,9 @@ public final class LoginGate {
             LocalUser user = outcome.user();
             LOG.info("[AyakaLeaf] local user '" + (user == null ? "" : user.getUserName()) + "' authenticated");
             stage.close();
-            if (user != null) {
-                provisionServerAccount(user);
-            }
+            // The server-account provisioning of the freshly authenticated
+            // user runs through the central user-switch listener registered
+            // by LocalAccounts (US9, FR-038).
             return;
         }
         busy = false;
@@ -265,28 +281,6 @@ public final class LoginGate {
         stage.close();
     }
 
-    /// Provisions the server account of the freshly authenticated user,
-    /// best-effort on the I/O scheduler: creates the account when missing,
-    /// refreshes the cached session cookie and, for the local
-    /// administrator, claims the server-admin role (US5/T037). Failures
-    /// are logged — the launcher stays usable and the account center
-    /// offers the credential reset to retry.
-    private void provisionServerAccount(LocalUser user) {
-        String userName = user.getUserName();
-        boolean admin = user.getRole() == LocalUser.Role.ADMIN;
-        Schedulers.io().execute(() -> {
-            try {
-                OverleafAccountService.getOrCreateAccount(userName);
-                OverleafAccountService.login(userName);
-                if (admin) {
-                    OverleafAccountService.ensureServerAdmin(userName);
-                }
-            } catch (OverleafAccountException failure) {
-                LOG.warning("[AyakaLeaf] server account provisioning failed for '" + userName + "'", failure);
-            }
-        });
-    }
-
     /// Shows `message` in the inline error line, or hides the line when
     /// `message` is `null`.
     private void showError(String message) {
@@ -305,5 +299,148 @@ public final class LoginGate {
         confirmField.setDisable(disabled);
         submitButton.setDisable(disabled);
         toggleButton.setDisable(disabled);
+    }
+
+    /// The switch-user password-verification dialog (US9, FR-037): a
+    /// compact modal asking for the target user's password; a successful
+    /// verification re-logs the session in as the target user on the I/O
+    /// scheduler, after which the user-switch listeners apply the
+    /// namespace swap, the workbench close and the server-account
+    /// provisioning.
+    ///
+    /// The dialog cannot be closed while a verification is running; the
+    /// inline error line carries the structured failure reason (wrong
+    /// password, disabled account, …) without closing.
+    private static final class SwitchUserDialog {
+
+        /// The target user of the switch.
+        private final LocalUser target;
+
+        /// The dialog stage.
+        private final Stage stage;
+
+        /// The password input.
+        private final JFXPasswordField passwordField = new JFXPasswordField();
+
+        /// The inline error line, hidden until the first failure.
+        private final HintPane errorHint = new HintPane(MessageDialogPane.MessageType.ERROR);
+
+        /// The primary submit button.
+        private final JFXButton submitButton = new JFXButton();
+
+        /// Whether a verification is running; re-entrant submissions are
+        /// rejected while `true`.
+        private boolean busy;
+
+        private SwitchUserDialog(LocalUser target) {
+            this.target = target;
+
+            stage = new Stage();
+            stage.setTitle(i18n("ayaka.account.switch_user.title"));
+            stage.initModality(Modality.APPLICATION_MODAL);
+            stage.setResizable(false);
+            // Apply the application icon to this standalone dialog as well.
+            FXUtils.setIcon(stage);
+            stage.setOnCloseRequest(event -> {
+                if (busy) {
+                    event.consume();
+                }
+            });
+
+            HintPane hint = new HintPane(MessageDialogPane.MessageType.INFO);
+            hint.setText(i18n("ayaka.account.switch_user.hint", target.getDisplayName()));
+
+            passwordField.setPromptText(i18n("ayaka.gate.password"));
+            passwordField.setLabelFloat(true);
+            passwordField.setOnAction(event -> trySubmit());
+
+            errorHint.setManaged(false);
+            errorHint.setVisible(false);
+
+            submitButton.setText(i18n("ayaka.account.switch_user.submit"));
+            submitButton.getStyleClass().add("jfx-button-raised");
+            submitButton.setMaxWidth(Double.MAX_VALUE);
+            submitButton.setOnAction(event -> trySubmit());
+
+            JFXButton cancelButton = new JFXButton(i18n("ayaka.account.switch_user.cancel"));
+            cancelButton.getStyleClass().add("jfx-button-border");
+            cancelButton.setMaxWidth(Double.MAX_VALUE);
+            cancelButton.setOnAction(event -> {
+                if (!busy) {
+                    stage.close();
+                }
+            });
+
+            HBox buttons = new HBox(8, submitButton, cancelButton);
+            HBox.setHgrow(submitButton, Priority.ALWAYS);
+            HBox.setHgrow(cancelButton, Priority.ALWAYS);
+
+            VBox body = new VBox(10, hint, passwordField, errorHint, buttons);
+            body.setPadding(new Insets(8));
+
+            Scene scene = new Scene(body, 340, 230);
+            StyleSheets.init(scene);
+            stage.setScene(scene);
+        }
+
+        /// Validates the input and starts the asynchronous verification.
+        private void trySubmit() {
+            if (busy) {
+                return;
+            }
+            String password = passwordField.getText();
+            if (!LocalUserService.isValidPassword(password)) {
+                showError(i18n("ayaka.gate.error.invalid_password"));
+                return;
+            }
+
+            busy = true;
+            passwordField.setDisable(true);
+            submitButton.setDisable(true);
+            showError(null);
+
+            String userName = target.getUserName();
+            Schedulers.io().execute(() -> {
+                try {
+                    LocalUserService.Outcome outcome = LocalAccounts.session().login(userName, password);
+                    FXUtils.runInFX(() -> onResult(outcome));
+                } catch (RuntimeException serviceBroken) {
+                    LOG.warning("[AyakaLeaf] the local user service failed while switching users", serviceBroken);
+                    FXUtils.runInFX(stage::close);
+                }
+            });
+        }
+
+        /// Handles the verification outcome on the FX thread.
+        private void onResult(LocalUserService.Outcome outcome) {
+            if (outcome.result() == LocalUserResult.SUCCESS) {
+                LOG.info("[AyakaLeaf] switched to local user '" + target.getUserName() + "'");
+                stage.close();
+                Controllers.dialog(i18n("ayaka.account.switch_user.success", target.getDisplayName()),
+                        i18n("ayaka.account"), MessageDialogPane.MessageType.SUCCESS);
+                return;
+            }
+            busy = false;
+            passwordField.setDisable(false);
+            submitButton.setDisable(false);
+            String message = switch (outcome.result()) {
+                case USER_NOT_FOUND -> i18n("ayaka.gate.error.user_not_found");
+                case USER_DISABLED -> i18n("ayaka.gate.error.user_disabled");
+                case WRONG_PASSWORD -> i18n("ayaka.gate.error.wrong_password");
+                default -> i18n("ayaka.gate.error.generic");
+            };
+            showError(message);
+        }
+
+        /// Shows `message` in the inline error line, or hides the line
+        /// when `message` is `null`.
+        private void showError(String message) {
+            boolean visible = message != null;
+            errorHint.setManaged(visible);
+            errorHint.setVisible(visible);
+            if (visible) {
+                errorHint.setText(message);
+            }
+        }
     }
 }

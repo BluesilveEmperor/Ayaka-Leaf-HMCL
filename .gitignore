@@ -28,7 +28,11 @@ language-subtag-registry
 /HMCL/build/
 /HMCLCore/build/
 /HMCLBoot/build/
+/CollabLite/build/
 /buildSrc/build/
+
+# CollabLite local EasyTier provisioning (digest-verified at package time)
+/CollabLite/easytier/
 
 # idea
 .idea

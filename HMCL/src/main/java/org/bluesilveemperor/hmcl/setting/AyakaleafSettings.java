@@ -966,6 +966,36 @@ public final class AyakaleafSettings extends ObservableSetting implements JsonSc
         return advancedEnv.get();
     }
 
+    /// Whether the local MCP service for AI agents is enabled (US6 / FR-024).
+    @SerializedName("mcpEnabled")
+    private final BooleanProperty mcpEnabled = new SimpleBooleanProperty(false);
+
+    /// Returns the MCP enablement property.
+    public BooleanProperty mcpEnabledProperty() {
+        return mcpEnabled;
+    }
+
+    /// Returns whether the local MCP service is enabled.
+    @Override
+    public boolean isMcpEnabled() {
+        return mcpEnabled.get();
+    }
+
+    /// The loopback port of the local MCP service (default 8091).
+    @SerializedName("mcpPort")
+    private final IntegerProperty mcpPort = new SimpleIntegerProperty(8091);
+
+    /// Returns the MCP port property.
+    public IntegerProperty mcpPortProperty() {
+        return mcpPort;
+    }
+
+    /// Returns the loopback port of the local MCP service.
+    @Override
+    public int getMcpPort() {
+        return mcpPort.get();
+    }
+
     /// Gson adapter for observable AyakaLeaf settings.
     static final class Adapter extends ObservableSetting.Adapter<AyakaleafSettings> {
         /// Creates an empty settings instance during deserialization.

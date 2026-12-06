@@ -14,24 +14,25 @@ import java.util.concurrent.TimeUnit;
 
 import static org.bluesilveemperor.hmcl.util.logging.Logger.LOG;
 
-/// Shared blocking process runner for container engine CLIs.
+/// Shared blocking process runner for container engine CLIs and other
+/// bundled CLI tools.
 ///
 /// Spawns the executable with the given arguments, captures both output streams on
 /// daemon threads (avoiding pipe-buffer deadlocks), enforces a hard timeout by
 /// killing the whole process tree, and decodes output as UTF-8.
 @NotNullByDefault
-final class ProcessRunner {
+public final class ProcessRunner {
 
     private ProcessRunner() {
     }
 
     /// Runs the executable and captures the result.
     ///
-    /// @param executable the engine executable path
+    /// @param executable the executable path
     /// @param args the arguments following the executable
     /// @param timeoutMillis the hard timeout in milliseconds
     /// @return the captured result; never `null`
-    static EngineResult run(Path executable, List<String> args, long timeoutMillis) {
+    public static EngineResult run(Path executable, List<String> args, long timeoutMillis) {
         List<String> command = new ArrayList<>();
         command.add(executable.toString());
         command.addAll(args);

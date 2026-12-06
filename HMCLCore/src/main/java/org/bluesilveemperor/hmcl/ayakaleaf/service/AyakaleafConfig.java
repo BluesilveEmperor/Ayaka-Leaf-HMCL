@@ -200,4 +200,10 @@ public interface AyakaleafConfig {
 
     /// Returns the advanced environment variables, one `KEY=VALUE` per line.
     String getAdvancedEnv();
+
+    /// Returns whether the local MCP (AI agent access) service is enabled.
+    boolean isMcpEnabled();
+
+    /// Returns the loopback port the local MCP service listens on.
+    int getMcpPort();
 }

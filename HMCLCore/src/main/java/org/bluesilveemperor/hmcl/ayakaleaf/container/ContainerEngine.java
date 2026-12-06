@@ -111,6 +111,44 @@ public interface ContainerEngine {
         return execute(args, timeoutMillis);
     }
 
+    /// Copies a file or directory from inside a container to the host
+    /// (plan decision R4).
+    ///
+    /// The default implementation follows the `docker cp` CLI semantics:
+    /// `containerPath` is resolved inside the container, `localPath` is
+    /// the host destination (the parent directory must exist), and an
+    /// existing destination is overwritten. Engines with a deviating cp
+    /// surface override this.
+    ///
+    /// @param container the container name
+    /// @param containerPath the container-internal source path
+    /// @param localPath the host destination path
+    /// @param timeoutMillis the hard timeout in milliseconds
+    /// @return the captured result; success means the copy completed
+    default EngineResult copyFromContainer(String container, String containerPath, String localPath,
+                                           long timeoutMillis) {
+        return execute(List.of("cp", container + ":" + containerPath, localPath), timeoutMillis);
+    }
+
+    /// Copies a host file or directory into a container (plan decision
+    /// R4).
+    ///
+    /// The default implementation follows the `docker cp` CLI semantics:
+    /// `localPath` is the host source, `containerPath` is the
+    /// container-internal destination (the parent directory must exist),
+    /// and an existing destination is overwritten. Engines with a
+    /// deviating cp surface override this.
+    ///
+    /// @param container the container name
+    /// @param localPath the host source path
+    /// @param containerPath the container-internal destination path
+    /// @param timeoutMillis the hard timeout in milliseconds
+    /// @return the captured result; success means the copy completed
+    default EngineResult copyToContainer(String container, String localPath, String containerPath,
+                                         long timeoutMillis) {
+        return execute(List.of("cp", localPath, container + ":" + containerPath), timeoutMillis);
+    }
+
     /// Returns the tail of a container log.
     default EngineResult logs(String container, int tail) {
         return execute(List.of("logs", "--tail", String.valueOf(tail), container), 30_000);

@@ -31,7 +31,11 @@ import org.bluesilveemperor.hmcl.ui.ayaka.AccountCenterPage;
 import org.bluesilveemperor.hmcl.ui.ayaka.AyakaSettingsPage;
 import org.bluesilveemperor.hmcl.ui.ayaka.BackupPage;
 import org.bluesilveemperor.hmcl.ui.ayaka.CollabPage;
+import org.bluesilveemperor.hmcl.ui.ayaka.EnvironmentPage;
+import org.bluesilveemperor.hmcl.ui.ayaka.FolderSyncPage;
 import org.bluesilveemperor.hmcl.ui.ayaka.ImageManagementPage;
+import org.bluesilveemperor.hmcl.ui.ayaka.PackagePage;
+import org.bluesilveemperor.hmcl.ui.ayaka.TemplateLibraryPage;
 import org.bluesilveemperor.hmcl.ui.animation.ContainerAnimations;
 import org.bluesilveemperor.hmcl.ui.construct.*;
 import org.bluesilveemperor.hmcl.ui.construct.MessageDialogPane.MessageType;
@@ -195,6 +199,42 @@ public final class Controllers {
         return backupPage;
     }
 
+    /// The cached template library page.
+    private static @Nullable TemplateLibraryPage templateLibraryPage;
+
+    /// Returns the cached template library page, creating it if necessary.
+    @FXThread
+    public static TemplateLibraryPage getTemplateLibraryPage() {
+        if (templateLibraryPage == null) {
+            templateLibraryPage = new TemplateLibraryPage();
+        }
+        return templateLibraryPage;
+    }
+
+    /// The cached package-management page.
+    private static @Nullable PackagePage packagePage;
+
+    /// Returns the cached package-management page, creating it if necessary.
+    @FXThread
+    public static PackagePage getPackagePage() {
+        if (packagePage == null) {
+            packagePage = new PackagePage();
+        }
+        return packagePage;
+    }
+
+    /// The cached local-folder sync page.
+    private static @Nullable FolderSyncPage folderSyncPage;
+
+    /// Returns the cached local-folder sync page, creating it if necessary.
+    @FXThread
+    public static FolderSyncPage getFolderSyncPage() {
+        if (folderSyncPage == null) {
+            folderSyncPage = new FolderSyncPage();
+        }
+        return folderSyncPage;
+    }
+
     /// The cached collaboration page.
     private static @Nullable CollabPage collabPage;
 
@@ -205,6 +245,18 @@ public final class Controllers {
             collabPage = new CollabPage();
         }
         return collabPage;
+    }
+
+    /// The cached environment self-check page.
+    private static @Nullable EnvironmentPage environmentPage;
+
+    /// Returns the cached environment self-check page, creating it if necessary.
+    @FXThread
+    public static EnvironmentPage getEnvironmentPage() {
+        if (environmentPage == null) {
+            environmentPage = new EnvironmentPage();
+        }
+        return environmentPage;
     }
 
     /// The cached AyakaLeaf settings page.

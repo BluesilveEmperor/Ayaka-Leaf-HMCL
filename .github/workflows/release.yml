@@ -108,6 +108,29 @@ jobs:
             HMCL/build/libs/AyakaLeafLauncher-*.deb
             HMCL/build/libs/AyakaLeafLauncher-*.deb.sha256
           archive: false
+      # CollabLite is platform-specific (a jlink image plus that platform's
+      # EasyTier binaries), so each of its three target platforms is packaged
+      # on the matching matrix leg and uploaded separately; the release job
+      # merges them into one distribution set (FR-044).
+      - name: Package CollabLite
+        if: matrix.platform == 'windows-x86_64' || matrix.platform == 'macos-arm64' || matrix.platform == 'linux-x86_64'
+        shell: bash
+        run: |
+          case "${{ runner.os }}" in
+            Windows) ./gradlew.bat :CollabLite:packageCollabLite --no-daemon ;;
+            *) ./gradlew :CollabLite:packageCollabLite --no-daemon ;;
+          esac
+        env:
+          JAVA_TOOL_OPTIONS: -Djava.awt.headless=true
+      - name: Upload CollabLite distribution
+        if: matrix.platform == 'windows-x86_64' || matrix.platform == 'macos-arm64' || matrix.platform == 'linux-x86_64'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-collablite-${{ matrix.platform }}
+          path: |
+            CollabLite/build/distribution/*.zip
+            CollabLite/build/distribution/*.sha256
+          archive: false
 
   # Runs only when the build job succeeded. A failure on a required
   # (Linux/macOS) leg fails the build job and skips the release; the
@@ -121,6 +144,14 @@ jobs:
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: release-dist
+          path: dist
+      # The three CollabLite platform packages (each with its SHA-256
+      # sidecar), merged into the same distribution directory.
+      - name: Download CollabLite distribution
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: release-collablite-*
+          merge-multiple: true
           path: dist
       # The launcher's in-app updater refuses to install updates without a
       # SHA-256 sidecar, so a release must never be published without them.
@@ -149,6 +180,34 @@ jobs:
             fi
             echo "OK ${f%.sha256} $actual"
           done
+      # CollabLite ships one package per platform; a release must carry all
+      # three zips with valid SHA-256 sidecars (FR-042/FR-044). The Windows
+      # build leg is best-effort for the launcher, but a missing CollabLite
+      # package still blocks the release here.
+      - name: Verify CollabLite packages
+        shell: bash
+        run: |
+          cd dist
+          count=0
+          for f in collablite-*.zip; do
+            [ -e "$f" ] || { echo "::error::No CollabLite packages were built" >&2; exit 1; }
+            if [ ! -f "$f.sha256" ]; then
+              echo "::error::Missing checksum sidecar: $f.sha256" >&2
+              exit 1
+            fi
+            expected="$(cat "$f.sha256")"
+            actual="$(sha256sum "$f" | cut -d' ' -f1)"
+            if [ "$expected" != "$actual" ]; then
+              echo "::error::Checksum mismatch for $f" >&2
+              exit 1
+            fi
+            echo "OK $f $actual"
+            count=$((count+1))
+          done
+          if [ "$count" -ne 3 ]; then
+            echo "::error::Expected 3 CollabLite platform packages, found $count" >&2
+            exit 1
+          fi
       - name: Create GitHub release
         shell: bash
         env:
@@ -161,5 +220,6 @@ jobs:
             AyakaLeafLauncher-*.exe AyakaLeafLauncher-*.exe.sha256 \
             AyakaLeafLauncher-*.sh AyakaLeafLauncher-*.sh.sha256 \
             AyakaLeafLauncher-*.deb AyakaLeafLauncher-*.deb.sha256 \
+            collablite-*.zip collablite-*.zip.sha256 \
             --title "AyakaLeafLauncher $VERSION" \
             --generate-notes

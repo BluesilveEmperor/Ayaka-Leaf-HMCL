@@ -35,7 +35,10 @@ public final class OverleafAccountException extends Exception {
         /// The server rejected the password change (old password, policy or rate limit).
         PASSWORD_RESET_REJECTED,
         /// The server rejected the admin-side account deletion.
-        ACCOUNT_DELETE_REJECTED
+        ACCOUNT_DELETE_REJECTED,
+        /// The server rejected an admin-side management operation
+        /// (account listing, suspension, password reset or role change).
+        ADMIN_OPERATION_REJECTED
     }
 
     private final Kind kind;

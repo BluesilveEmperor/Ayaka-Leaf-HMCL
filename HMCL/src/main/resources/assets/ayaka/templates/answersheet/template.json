@@ -1,0 +1,10 @@
+{
+  "id": "answersheet",
+  "category": "exam",
+  "title": "高中答题卡",
+  "description": "与「中学试卷」配套的答题卡：准考证号涂点区、客观题填涂区与主观题作答框齐备，左侧带密封线与条形码粘贴处，改题号数量即可用于任意学科。",
+  "version": "1.0.0",
+  "entry": "main.tex",
+  "engine": "xelatex",
+  "minImageVariant": "full"
+}

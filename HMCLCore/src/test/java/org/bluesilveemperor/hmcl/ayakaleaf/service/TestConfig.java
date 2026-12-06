@@ -171,6 +171,12 @@ public final class TestConfig implements AyakaleafConfig {
     /// The advanced environment variables block.
     public String advancedEnv = "";
 
+    /// Whether the local MCP (AI agent access) service is enabled.
+    public boolean mcpEnabled;
+
+    /// The loopback port the local MCP service listens on.
+    public int mcpPort = 8091;
+
     @Override
     public int getPort() {
         return port;
@@ -444,5 +450,15 @@ public final class TestConfig implements AyakaleafConfig {
     @Override
     public String getAdvancedEnv() {
         return advancedEnv;
+    }
+
+    @Override
+    public boolean isMcpEnabled() {
+        return mcpEnabled;
+    }
+
+    @Override
+    public int getMcpPort() {
+        return mcpPort;
     }
 }

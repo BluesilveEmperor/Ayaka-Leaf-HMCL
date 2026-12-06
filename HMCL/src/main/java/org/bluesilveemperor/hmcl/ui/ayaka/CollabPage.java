@@ -13,8 +13,12 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import org.bluesilveemperor.hmcl.ayaka.LocalAccounts;
+import org.bluesilveemperor.hmcl.ayakaleaf.account.OverleafAccount;
+import org.bluesilveemperor.hmcl.ayakaleaf.collab.CollabPairingService;
 import org.bluesilveemperor.hmcl.ayakaleaf.collab.EasyTierManager;
 import org.bluesilveemperor.hmcl.ayakaleaf.collab.InviteCode;
+import org.bluesilveemperor.hmcl.ayakaleaf.localuser.LocalUser;
 import org.bluesilveemperor.hmcl.ayakaleaf.service.CancelToken;
 import org.bluesilveemperor.hmcl.setting.AyakaleafSettings;
 import org.bluesilveemperor.hmcl.setting.SettingsManager;
@@ -34,6 +38,14 @@ import static org.bluesilveemperor.hmcl.util.i18n.I18n.i18n;
 /// code, the guest card joins the host's network with a pasted code and
 /// exposes the forwarded workbench entry, and the status card lists the
 /// connected public nodes and network members.
+///
+/// The guest card also drives the automatic account pairing (US7,
+/// FR-029): joining with a display name — prefilled with the local user
+/// name — registers and signs in a collaboration account once the session
+/// is ready, so the embedded workbench opens already logged in. A pairing
+/// failure never touches the forwards: the structured reason stays
+/// visible with a retry entry, and a changed display name registers a
+/// fresh account (FR-032).
 ///
 /// The advanced card holds the hide-IP switch and the custom relay nodes,
 /// both persisted through [AyakaleafSettings] and applied to the next
@@ -62,14 +74,30 @@ public class CollabPage extends SpinnerPane implements DecoratorPage {
     /// The guest card's invite-code input.
     private JFXTextField guestCodeField;
 
+    /// The guest card's display-name input for the collaboration account,
+    /// prefilled with the local user name and editable for the conflict
+    /// resolution (US7).
+    private JFXTextField guestNameField;
+
     /// The button joining the host session.
     private JFXButton guestJoinButton;
 
     /// The button stopping the joined guest session.
     private JFXButton guestStopButton;
 
+    /// The button opening the embedded guest workbench window, signed in
+    /// through the paired collaboration session (FR-029).
+    private JFXButton guestOpenWorkbenchButton;
+
     /// The button opening the forwarded host workbench in a browser.
     private JFXButton guestOpenButton;
+
+    /// The guest pairing status line: progress, success, or the structured
+    /// failure reason with its handling options.
+    private Label pairingLabel;
+
+    /// The button retrying the collaboration account pairing.
+    private JFXButton guestRetryButton;
 
     /// The list of workbench languages reachable through the guest forwards.
     private Label guestLanguagesLabel;
@@ -99,6 +127,7 @@ public class CollabPage extends SpinnerPane implements DecoratorPage {
                 buildStatusCard());
 
         EasyTierManager.addChangeListener(() -> FXUtils.runInFX(this::refreshView));
+        CollabPairingService.addChangeListener(() -> FXUtils.runInFX(this::refreshView));
         refreshView();
         hideSpinner();
     }
@@ -149,14 +178,27 @@ public class CollabPage extends SpinnerPane implements DecoratorPage {
         return card;
     }
 
-    /// Builds the guest card: the invite-code input, the join/stop actions
-    /// and the forwarded workbench entry once the session is ready.
+    /// Builds the guest card: the display-name and invite-code inputs, the
+    /// join/stop actions, the automatic pairing status (US7) and the
+    /// forwarded workbench entries once the session is ready.
     private ComponentList buildGuestCard() {
         Label title = new Label(i18n("ayaka.collab.guest.title"));
         title.getStyleClass().add("bold-label");
 
         HintPane hint = new HintPane(MessageDialogPane.MessageType.INFO);
         hint.setText(i18n("ayaka.collab.guest.hint"));
+
+        // The display name defaults to the local user name and stays
+        // editable so the conflict resolution can register a fresh
+        // account under a changed name (FR-032).
+        Label nameCaption = new Label(i18n("ayaka.collab.guest.display_name"));
+        guestNameField = new JFXTextField();
+        guestNameField.setPromptText(i18n("ayaka.collab.guest.display_name_prompt"));
+        LocalUser localUser = LocalAccounts.currentUser();
+        guestNameField.setText(localUser == null ? "" : localUser.getUserName());
+        HBox nameRow = new HBox(8, nameCaption, guestNameField);
+        nameRow.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(guestNameField, Priority.ALWAYS);
 
         guestCodeField = new JFXTextField();
         guestCodeField.setPromptText(i18n("ayaka.collab.guest.code_prompt"));
@@ -174,9 +216,28 @@ public class CollabPage extends SpinnerPane implements DecoratorPage {
         joinRow.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(guestCodeField, Priority.ALWAYS);
 
+        pairingLabel = new Label();
+        pairingLabel.setWrapText(true);
+        pairingLabel.setVisible(false);
+        pairingLabel.setManaged(false);
+
+        guestRetryButton = new JFXButton(i18n("ayaka.collab.guest.pairing.retry"));
+        guestRetryButton.getStyleClass().add("jfx-button-border");
+        guestRetryButton.setOnAction(event -> retryPairing());
+        guestRetryButton.setVisible(false);
+        guestRetryButton.setManaged(false);
+
+        HBox pairingRow = new HBox(8, pairingLabel, guestRetryButton);
+        pairingRow.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(pairingLabel, Priority.ALWAYS);
+
+        guestOpenWorkbenchButton = new JFXButton(i18n("ayaka.collab.guest.open_workbench"));
+        guestOpenWorkbenchButton.getStyleClass().add("jfx-button-raised");
+        guestOpenWorkbenchButton.setOnAction(event -> openGuestWorkbench());
+
         guestOpenButton = new JFXButton(i18n("ayaka.collab.guest.open"));
         guestOpenButton.getStyleClass().add("jfx-button-border");
-        guestOpenButton.setOnAction(event -> openGuestWorkbench());
+        guestOpenButton.setOnAction(event -> openGuestWorkbenchInBrowser());
 
         guestLanguagesLabel = new Label();
         guestLanguagesLabel.setWrapText(true);
@@ -184,7 +245,8 @@ public class CollabPage extends SpinnerPane implements DecoratorPage {
         guestLanguagesLabel.setManaged(false);
 
         ComponentList card = new ComponentList();
-        card.getContent().addAll(title, hint, joinRow, guestOpenButton, guestLanguagesLabel);
+        card.getContent().addAll(title, hint, nameRow, joinRow, pairingRow,
+                guestOpenWorkbenchButton, guestOpenButton, guestLanguagesLabel);
         return card;
     }
 
@@ -251,7 +313,12 @@ public class CollabPage extends SpinnerPane implements DecoratorPage {
                 message -> FXUtils.runInFX(() -> statusHint.setText(message)), cancelToken));
     }
 
-    /// Joins the host session with the entered invite code on the I/O scheduler.
+    /// Joins the host session with the entered invite code on the I/O
+    /// scheduler, then automatically pairs the collaboration account with
+    /// the entered display name once the session is ready (US7,
+    /// FR-029): register and sign in with zero web forms, so the embedded
+    /// workbench opens already logged in. A pairing failure keeps the
+    /// forwards usable and stays retryable (plan decision D4).
     private void joinSession() {
         if (EasyTierManager.stage() == EasyTierManager.Stage.WORKING
                 || EasyTierManager.stage() == EasyTierManager.Stage.READY) {
@@ -262,9 +329,19 @@ public class CollabPage extends SpinnerPane implements DecoratorPage {
             statusHint.setText(i18n("ayaka.collab.error.bad_code"));
             return;
         }
+        String displayName = guestNameField.getText().trim();
         CancelToken cancelToken = new CancelToken();
-        Schedulers.io().execute(() -> EasyTierManager.join(code,
-                message -> FXUtils.runInFX(() -> statusHint.setText(message)), cancelToken));
+        Schedulers.io().execute(() -> {
+            EasyTierManager.join(code,
+                    message -> FXUtils.runInFX(() -> statusHint.setText(message)), cancelToken);
+            // The join blocked until READY: pair the collaboration account
+            // with the display name captured before joining; rejoining
+            // with the same invite code reuses the stored credential.
+            if (EasyTierManager.role() == EasyTierManager.Role.GUEST
+                    && EasyTierManager.stage() == EasyTierManager.Stage.READY) {
+                CollabPairingService.pair(displayName);
+            }
+        });
     }
 
     /// Stops the running session on the I/O scheduler.
@@ -280,12 +357,31 @@ public class CollabPage extends SpinnerPane implements DecoratorPage {
         }
     }
 
-    /// Opens the forwarded host workbench in the system browser.
+    /// Opens the embedded guest workbench window: with the paired
+    /// collaboration session injected it opens already signed in
+    /// (FR-029); without a completed pairing the guest can still log in
+    /// manually inside it.
     private void openGuestWorkbench() {
+        if (EasyTierManager.guestBaseUrl() != null) {
+            WorkbenchWindow.openGuest();
+        }
+    }
+
+    /// Opens the forwarded host workbench in the system browser.
+    private void openGuestWorkbenchInBrowser() {
         String url = EasyTierManager.guestBaseUrl();
         if (url != null) {
             FXUtils.openLink(url);
         }
+    }
+
+    /// Retries the collaboration account pairing on the I/O scheduler with
+    /// the display name currently entered; a changed display name
+    /// registers a fresh account — the conflict resolution of the
+    /// structured failure hint (FR-032).
+    private void retryPairing() {
+        String displayName = guestNameField.getText().trim();
+        Schedulers.io().execute(() -> CollabPairingService.pair(displayName));
     }
 
     // ------------------------------------------------------------------
@@ -331,11 +427,49 @@ public class CollabPage extends SpinnerPane implements DecoratorPage {
         boolean guestReady = role == EasyTierManager.Role.GUEST
                 && stage == EasyTierManager.Stage.READY
                 && EasyTierManager.guestBaseUrl() != null;
+        guestOpenWorkbenchButton.setDisable(!guestReady);
         guestOpenButton.setDisable(!guestReady);
+        refreshPairingStatus(guestReady);
         String languages = formatGuestLanguages();
         guestLanguagesLabel.setText(languages);
         guestLanguagesLabel.setVisible(guestReady && !languages.isEmpty());
         guestLanguagesLabel.setManaged(guestReady && !languages.isEmpty());
+    }
+
+    /// Refreshes the guest pairing status line (US7): the current step
+    /// while pairing, the collaboration account on success, or the
+    /// structured failure reason with its handling options plus the retry
+    /// entry. Hidden while no pairing activity exists for a ready guest
+    /// session.
+    ///
+    /// @param guestReady whether the guest session is ready
+    private void refreshPairingStatus(boolean guestReady) {
+        CollabPairingService.PairingState pairing = CollabPairingService.state();
+        boolean visible = guestReady && pairing != CollabPairingService.PairingState.NOT_PAIRED;
+        boolean retryable = visible && pairing == CollabPairingService.PairingState.FAILED;
+        String text = "";
+        switch (pairing) {
+            case PAIRING:
+                text = CollabPairingService.statusText();
+                break;
+            case PAIRED:
+                OverleafAccount account = CollabPairingService.guestAccount();
+                text = account == null
+                        ? CollabPairingService.statusText()
+                        : i18n("ayaka.collab.guest.pairing.paired", account.email());
+                break;
+            case FAILED:
+                text = i18n("ayaka.collab.guest.pairing.failed",
+                        CollabPairingService.statusText());
+                break;
+            default:
+                break;
+        }
+        pairingLabel.setText(text);
+        pairingLabel.setVisible(visible);
+        pairingLabel.setManaged(visible);
+        guestRetryButton.setVisible(retryable);
+        guestRetryButton.setManaged(retryable);
     }
 
     /// Formats one network member row.

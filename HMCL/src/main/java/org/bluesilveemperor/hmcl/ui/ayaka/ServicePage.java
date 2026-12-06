@@ -14,6 +14,8 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import org.bluesilveemperor.hmcl.ayakaleaf.container.NoEngineException;
+import org.bluesilveemperor.hmcl.ayakaleaf.envcheck.CheckItem;
+import org.bluesilveemperor.hmcl.ayakaleaf.envcheck.EnvironmentCheckService;
 import org.bluesilveemperor.hmcl.ayakaleaf.service.AyakaleafException;
 import org.bluesilveemperor.hmcl.ayakaleaf.service.AyakaleafService;
 import org.bluesilveemperor.hmcl.ayakaleaf.service.AyakaleafStatus;
@@ -116,6 +118,10 @@ public class ServicePage extends SpinnerPane implements DecoratorPage {
 
     /// Whether a start or stop run is in flight, guarding the action buttons.
     private boolean serviceBusy;
+
+    /// Whether an environment gate check is in flight, guarding the deploy
+    /// and start buttons against duplicate gates.
+    private boolean envGateBusy;
 
     /// The cancellation token of the running start, `null` while idle.
     private @Nullable CancelToken runningStart;
@@ -249,12 +255,16 @@ public class ServicePage extends SpinnerPane implements DecoratorPage {
     // Deployment
     // ------------------------------------------------------------------
 
-    /// Starts the deployment on the I/O scheduler and streams progress into the card.
+    /// Starts the deployment after the environment gate (FR-041) let it pass.
     private void startDeploy() {
         if (runningDeploy != null) {
             return;
         }
+        runEnvGate(this::beginDeploy, errorHint);
+    }
 
+    /// Runs the deployment on the I/O scheduler and streams progress into the card.
+    private void beginDeploy() {
         CancelToken cancelToken = new CancelToken();
         runningDeploy = cancelToken;
         deployButton.setDisable(true);
@@ -313,6 +323,46 @@ public class ServicePage extends SpinnerPane implements DecoratorPage {
         }
     }
 
+    /// Runs the environment gate before a deploy or start (FR-041): the
+    /// persisted passed marker fast-passes without re-probing (FR-040);
+    /// otherwise every engine check runs on the I/O scheduler and the
+    /// operation proceeds only when at least one engine is available. A
+    /// not-ready environment blocks the operation, surfaces the failure in
+    /// the given hint line and guides the user to the self-check page.
+    ///
+    /// @param onReady the operation to run once the environment is ready
+    /// @param failureHint the hint line receiving the not-ready message
+    private void runEnvGate(Runnable onReady, HintPane failureHint) {
+        if (envGateBusy) {
+            return;
+        }
+        if (EnvironmentCheckService.lastCheckPassed()) {
+            onReady.run();
+            return;
+        }
+        envGateBusy = true;
+        Schedulers.io().execute(() -> {
+            List<CheckItem> items = EnvironmentCheckService.checkAll();
+            boolean ready = EnvironmentCheckService.allAvailable(items);
+            if (ready) {
+                EnvironmentCheckService.markPassed();
+            }
+            FXUtils.runInFX(() -> {
+                envGateBusy = false;
+                if (ready) {
+                    onReady.run();
+                    return;
+                }
+                failureHint.setText(i18n("ayaka.envcheck.blocked"));
+                failureHint.setVisible(true);
+                failureHint.setManaged(true);
+                Controllers.dialog(i18n("ayaka.envcheck.not_ready"), i18n("ayaka.envcheck.title"),
+                        MessageDialogPane.MessageType.WARNING,
+                        () -> Controllers.navigate(Controllers.getEnvironmentPage()));
+            });
+        });
+    }
+
     // ------------------------------------------------------------------
     // Service dashboard
     // ------------------------------------------------------------------
@@ -361,13 +411,17 @@ public class ServicePage extends SpinnerPane implements DecoratorPage {
         serviceCancelButton.setManaged(showCancel);
     }
 
-    /// Starts the service stack on the I/O scheduler and streams progress
-    /// into the dashboard.
+    /// Starts the service stack after the environment gate (FR-041) let it pass.
     private void startService() {
         if (serviceBusy) {
             return;
         }
+        runEnvGate(this::beginStartService, serviceErrorHint);
+    }
 
+    /// Runs the service-stack start on the I/O scheduler and streams
+    /// progress into the dashboard.
+    private void beginStartService() {
         CancelToken cancelToken = new CancelToken();
         runningStart = cancelToken;
         serviceBusy = true;

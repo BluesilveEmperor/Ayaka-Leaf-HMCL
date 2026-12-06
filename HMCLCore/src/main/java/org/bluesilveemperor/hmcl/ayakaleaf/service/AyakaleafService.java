@@ -69,6 +69,18 @@ public final class AyakaleafService {
     /// reset at every start and re-verified once the readiness probe passes.
     private static volatile boolean languageSwitchAvailable;
 
+    /// Whether a Pandoc probe ran against the current service process; the
+    /// cache resets at every start and stop (US3 / FR-013).
+    private static volatile boolean pandocProbed;
+
+    /// Whether the Overleaf image bundles the Pandoc converter, from the
+    /// last probe.
+    private static volatile boolean pandocAvailable;
+
+    /// The first `pandoc --version` line of the last probe (e.g.
+    /// `pandoc 3.9`), or `null` before a successful probe.
+    private static volatile @Nullable String pandocVersion;
+
     /// The text formatter, bound together with the configuration; falls back
     /// to returning the raw key so an uninitialized service stays observable.
     private static volatile Localizer localizer = (key, args) -> key;
@@ -88,6 +100,14 @@ public final class AyakaleafService {
     /// Formats an i18n key through the bound localizer.
     private static String tr(String key, Object... args) {
         return localizer.format(key, args);
+    }
+
+    /// Returns the bound configuration seam, or `null` before
+    /// [initialize]; callers in HMCLCore (e.g. the MCP tool registry)
+    /// use it to read read-only configuration views without depending
+    /// on the settings module.
+    public static @Nullable AyakaleafConfig config() {
+        return config;
     }
 
     /// Returns the bound configuration.
@@ -165,6 +185,72 @@ public final class AyakaleafService {
         } catch (NoEngineException missingEngine) {
             languageSwitchAvailable = false;
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Pandoc conversion probe (US3 / FR-013)
+    // ------------------------------------------------------------------
+
+    /// Returns whether the last probe found Pandoc inside the Overleaf
+    /// image, i.e. whether Word / Markdown document import can convert.
+    public static boolean isPandocAvailable() {
+        return pandocAvailable;
+    }
+
+    /// Returns the version line of the in-container Pandoc from the last
+    /// probe (e.g. `pandoc 3.9`), or `null` when unavailable or not yet
+    /// probed.
+    public static @Nullable String getPandocVersion() {
+        return pandocVersion;
+    }
+
+    /// Returns whether a Pandoc probe ran against the current service
+    /// process; the settings page uses this to decide whether an
+    /// already-running service still needs a background re-probe.
+    public static boolean isPandocProbed() {
+        return pandocProbed;
+    }
+
+    /// Re-probes the in-container Pandoc installation without a service
+    /// run, for the settings page while an already-running service
+    /// outlived the launcher process; a missing engine only resets the
+    /// cache.
+    public static void refreshPandocAvailability() {
+        try {
+            probePandoc(EngineDiscovery.findEngine());
+        } catch (NoEngineException missingEngine) {
+            pandocProbed = false;
+            pandocAvailable = false;
+            pandocVersion = null;
+        }
+    }
+
+    /// Probes `pandoc --version` inside the Overleaf container (15-second
+    /// budget) and caches the result for the settings page. A missing
+    /// Pandoc only logs a warning: the service keeps starting and every
+    /// non-conversion feature stays unaffected (FR-013).
+    private static void probePandoc(ContainerEngine engine) {
+        pandocProbed = true;
+        EngineResult result = engine.exec(ContainerConstants.OVERLEAF_CONTAINER,
+                List.of("pandoc", "--version"), 15_000);
+        String stdout = result.stdout();
+        if (!result.isSuccess() || stdout.isBlank()) {
+            pandocAvailable = false;
+            pandocVersion = null;
+            LOG.warning("[AyakaLeaf] Pandoc unavailable: the Overleaf image does not bundle the converter"
+                    + (result.isSuccess() ? "" : " (" + result.getErrorText().trim() + ")"));
+            return;
+        }
+        String firstLine = stdout.split("\n", 2)[0].trim();
+        if (firstLine.isEmpty()) {
+            pandocAvailable = false;
+            pandocVersion = null;
+            LOG.warning("[AyakaLeaf] Pandoc unavailable: the version probe returned no output");
+            return;
+        }
+        pandocAvailable = true;
+        pandocVersion = firstLine;
+        LOG.info("[AyakaLeaf] Pandoc available: " + firstLine);
     }
 
     /// Returns the Overleaf image reference in use: the configured override
@@ -321,6 +407,9 @@ public final class AyakaleafService {
             throws AyakaleafException {
         AyakaleafConfig cfg = requireConfig();
         languageSwitchAvailable = false;
+        pandocProbed = false;
+        pandocAvailable = false;
+        pandocVersion = null;
 
         progress.accept(tr("ayaka.start.step.ensure_resources"));
         ensureVolumes(engine, progress, cancelToken);
@@ -391,6 +480,11 @@ public final class AyakaleafService {
         // Readiness probe.
         progress.accept(tr("ayaka.start.step.wait_ready"));
         waitForReady(cancelToken);
+
+        // Post-start Pandoc probe (US3 / FR-013): the settings page
+        // surfaces the Word/Markdown conversion availability; a miss only
+        // warns and never blocks the running service.
+        probePandoc(engine);
 
         // Post-start self-check of the language-switch capability: a miss
         // only warns, the service itself stays RUNNING.
@@ -839,6 +933,9 @@ public final class AyakaleafService {
         ContainerEngine engine = EngineDiscovery.findEngine();
         AyakaleafStatus.transitionTo(AyakaleafStatus.STOPPING);
         languageSwitchAvailable = false;
+        pandocProbed = false;
+        pandocAvailable = false;
+        pandocVersion = null;
         try {
             progress.accept(tr("ayaka.stop.step.stopping"));
             for (String name : List.of(ContainerConstants.OVERLEAF_CONTAINER, ContainerConstants.GIT_BRIDGE_CONTAINER,

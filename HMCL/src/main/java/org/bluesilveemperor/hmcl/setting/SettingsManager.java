@@ -5,10 +5,15 @@ package org.bluesilveemperor.hmcl.setting;
 import com.google.gson.JsonObject;
 import org.bluesilveemperor.hmcl.Metadata;
 import org.bluesilveemperor.hmcl.ayaka.LocalAccounts;
+import org.bluesilveemperor.hmcl.ayaka.McpHost;
 import org.bluesilveemperor.hmcl.ayakaleaf.backup.BackupService;
+import org.bluesilveemperor.hmcl.ayakaleaf.collab.CollabCredentials;
+import org.bluesilveemperor.hmcl.ayakaleaf.collab.CollabPairingService;
 import org.bluesilveemperor.hmcl.ayakaleaf.collab.EasyTierManager;
 import org.bluesilveemperor.hmcl.ayakaleaf.crypto.SecretBox;
+import org.bluesilveemperor.hmcl.ayakaleaf.envcheck.EnvironmentCheckService;
 import org.bluesilveemperor.hmcl.ayakaleaf.service.AyakaleafService;
+import org.bluesilveemperor.hmcl.ayakaleaf.sync.FolderSyncService;
 import org.bluesilveemperor.hmcl.util.FileSaver;
 import org.bluesilveemperor.hmcl.util.gson.JsonSchema;
 import org.bluesilveemperor.hmcl.util.gson.JsonUtils;
@@ -38,6 +43,7 @@ public final class SettingsManager {
 
     /// Saves deferred launcher state changes and shutdown file saver.
     public static void shutdown() {
+        McpHost.stop();
         savePendingChanges();
         FileSaver.shutdown();
     }
@@ -96,6 +102,11 @@ public final class SettingsManager {
     private static final Path AYAKALEAF_PRIVATE_LOCATION =
             LOCAL_PRIVATE_DIRECTORY.resolve("ayakaleaf-private.json");
 
+    /// The per-workspace MCP Bearer token path, SecretBox-encrypted (US6):
+    /// the `Authorization: Bearer` credential of the local MCP service.
+    private static final Path MCP_TOKEN_LOCATION =
+            LOCAL_PRIVATE_DIRECTORY.resolve("ayakaleaf-mcp-token");
+
     /// The per-workspace local-user records path (`local-users.json`): the
     /// public part of the local account database (profile and password
     /// hashes, plan decision D2).
@@ -111,6 +122,17 @@ public final class SettingsManager {
     /// (key = local user name, value = email/password/session cookie).
     private static final Path AYAKALEAF_ACCOUNTS_LOCATION =
             LOCAL_PRIVATE_DIRECTORY.resolve("ayakaleaf-accounts.json");
+
+    /// The per-workspace collaboration guest-id path (US7): the plain-text
+    /// 4-hex instance id distinguishing guests sharing a display name.
+    private static final Path COLLAB_GUEST_ID_LOCATION =
+            LOCAL_PRIVATE_DIRECTORY.resolve("collab-guest-id.txt");
+
+    /// The per-workspace collaboration credential directory (US7): one
+    /// SecretBox-encrypted credential file per invite code, so rejoining
+    /// with the same code reuses the stored account (FR-032).
+    private static final Path COLLAB_CREDENTIALS_DIRECTORY =
+            LOCAL_PRIVATE_DIRECTORY.resolve("collab-accounts");
 
     /// The per-workspace backup directory holding the volume archives and
     /// full backup zips (US8).
@@ -249,6 +271,15 @@ public final class SettingsManager {
         return LOCAL_USER_SESSION_LOCATION;
     }
 
+    /// Returns the per-workspace user-namespace root (`config/users/`):
+    /// each local user owns one `config/users/<userName>/` data
+    /// subdirectory (plan decision R10) holding their Overleaf
+    /// credential index, sync bindings, MCP defaults and template
+    /// history.
+    public static Path usersNamespaceRoot() {
+        return LOCAL_CONFIG_FILES_DIRECTORY.resolve("users");
+    }
+
     /// Returns the per-workspace Overleaf server credentials path.
     public static Path ayakaleafAccountsLocation() {
         return AYAKALEAF_ACCOUNTS_LOCATION;
@@ -318,6 +349,21 @@ public final class SettingsManager {
         // account system instead of aborting startup.
         LocalAccounts.init();
 
+        // Start the local-folder sync service (US4): it loads the
+        // logged-in user's saved bindings and follows every later user
+        // switch through the namespace manager; without bindings (or
+        // logged out) it stays idle.
+        FolderSyncService.start();
+
+        // Start the local MCP service for AI agents (US6) when enabled
+        // in the AyakaLeaf settings; a token-store failure only leaves
+        // the MCP service unavailable instead of aborting startup.
+        try {
+            McpHost.initialize(SecretBox.loadOrCreate(AYAKALEAF_SECRET_KEY_LOCATION), MCP_TOKEN_LOCATION);
+        } catch (IOException | IllegalStateException e) {
+            LOG.warning("Failed to start the AyakaLeaf MCP service", e);
+        }
+
         if (Files.exists(Metadata.HMCL_LOCAL_HOME)) {
             checkWritable(Metadata.HMCL_LOCAL_HOME);
         }
@@ -374,6 +420,24 @@ public final class SettingsManager {
         // Bind the EasyTier collaboration manager (US13) to its component
         // installation directory and the localized-text seam.
         EasyTierManager.initialize(Metadata.HMCL_LOCAL_HOME.resolve("collab").resolve("easytier"), I18n::i18n);
+
+        // Bind the collaboration guest-account store and pairing service
+        // (US7) to the encrypted secret box and the collab storage
+        // locations; a secret-loading failure only disables the guest
+        // pairing, not the launcher.
+        try {
+            CollabCredentials.initialize(SecretBox.loadOrCreate(AYAKALEAF_SECRET_KEY_LOCATION),
+                    COLLAB_GUEST_ID_LOCATION, COLLAB_CREDENTIALS_DIRECTORY, I18n::i18n);
+        } catch (IOException | IllegalStateException e) {
+            LOG.warning("Failed to load the AyakaLeaf collab secret key from "
+                    + AYAKALEAF_SECRET_KEY_LOCATION, e);
+        }
+        CollabPairingService.initialize(I18n::i18n);
+
+        // Wire the environment self-check service (US10) to the persisted
+        // passed marker: after a previous all-green check, first launches
+        // and deployments fast-pass without re-probing the engines (FR-040).
+        EnvironmentCheckService.initialize(LOCAL_STATE_DIRECTORY.resolve("env-check-passed.json"));
 
         return result.access();
     }

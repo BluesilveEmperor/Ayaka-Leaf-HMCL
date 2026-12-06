@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.bluesilveemperor.hmcl.util.logging.Logger.LOG;
 
@@ -28,13 +29,30 @@ import static org.bluesilveemperor.hmcl.util.logging.Logger.LOG;
 @NotNullByDefault
 public final class LocalUserSession {
 
+    /// The local-user service authenticating logins.
     private final LocalUserService service;
 
     /// The session file location.
     private final Path file;
 
+    /// The registered user-switch listeners; see [addUserSwitchListener].
+    private final CopyOnWriteArrayList<UserSwitchListener> userSwitchListeners = new CopyOnWriteArrayList<>();
+
     /// The authenticated user, `null` while logged out; guarded by `this`.
     private @Nullable LocalUser current;
+
+    /// Notified after the authenticated user transitioned (login,
+    /// logout, restore); listeners run outside the session lock and a
+    /// listener failure is logged and never propagates.
+    @FunctionalInterface
+    public interface UserSwitchListener {
+
+        /// Handles the authenticated-user transition.
+        ///
+        /// @param previous the user authenticated before the transition, `null` when logged out
+        /// @param current the user authenticated after the transition, `null` when logged out
+        void onUserSwitched(@Nullable LocalUser previous, @Nullable LocalUser current);
+    }
 
     /// Creates the session on top of the given service.
     ///
@@ -45,29 +63,48 @@ public final class LocalUserSession {
         this.file = file;
     }
 
+    /// Registers a listener notified after every authenticated-user
+    /// transition.
+    public void addUserSwitchListener(UserSwitchListener listener) {
+        userSwitchListeners.add(listener);
+    }
+
+    /// Removes a previously registered user-switch listener.
+    public void removeUserSwitchListener(UserSwitchListener listener) {
+        userSwitchListeners.remove(listener);
+    }
+
     /// Restores the persisted login state: reads the session file and
     /// resolves the stored user identifier. Any failure — missing file,
     /// corrupt JSON, deleted or disabled user — leaves the session
     /// logged out without throwing.
-    public synchronized void restore() {
+    public void restore() {
+        fireUserSwitched(restoreLocked());
+    }
+
+    /// Locked part of [restore]; returns the transition to notify.
+    private synchronized UserTransition restoreLocked() {
+        LocalUser previous = current;
         current = null;
         if (!Files.exists(file)) {
-            return;
+            return new UserTransition(previous, null);
         }
         try {
             JsonObject record = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8))
                     .getAsJsonObject();
             String userId = record.get("userId").getAsString();
             if (userId.isBlank()) {
-                return;
+                return new UserTransition(previous, null);
             }
             LocalUser user = service.findById(userId).orElse(null);
             if (user == null || user.getStatus() == LocalUser.Status.DISABLED) {
-                return;
+                return new UserTransition(previous, null);
             }
             current = user;
+            return new UserTransition(previous, user);
         } catch (RuntimeException | IOException broken) {
             LOG.warning("[LocalUser] failed to restore the login session, treating as logged out", broken);
+            return new UserTransition(previous, null);
         }
     }
 
@@ -93,23 +130,70 @@ public final class LocalUserSession {
     /// @param userName the login name
     /// @param password the clear password, never stored or logged
     /// @return the outcome with the authenticated user on success
-    public synchronized LocalUserService.Outcome login(String userName, String password) {
+    public LocalUserService.Outcome login(String userName, String password) {
+        LoginAttempt attempt = loginLocked(userName, password);
+        fireUserSwitched(attempt.transition());
+        return attempt.outcome();
+    }
+
+    /// Locked part of [login]; returns the outcome plus the transition
+    /// to notify.
+    private synchronized LoginAttempt loginLocked(String userName, String password) {
+        LocalUser previous = current;
         LocalUserService.Outcome outcome = service.authenticate(userName, password);
         if (outcome.result() == LocalUserResult.SUCCESS && outcome.user() != null) {
             current = outcome.user();
             persist(outcome.user());
         }
-        return outcome;
+        return new LoginAttempt(outcome, new UserTransition(previous, current));
     }
 
     /// Logs the current user out, clearing the session state and deleting
     /// the persisted record. Persistence failures do not fail the logout.
-    public synchronized void logout() {
+    public void logout() {
+        fireUserSwitched(logoutLocked());
+    }
+
+    /// Locked part of [logout]; returns the transition to notify.
+    private synchronized UserTransition logoutLocked() {
+        LocalUser previous = current;
         current = null;
         try {
             Files.deleteIfExists(file);
         } catch (IOException io) {
             LOG.warning("[LocalUser] failed to delete the session file on logout", io);
+        }
+        return new UserTransition(previous, null);
+    }
+
+    /// An authenticated-user transition to notify after releasing the
+    /// session lock.
+    private record UserTransition(@Nullable LocalUser previous, @Nullable LocalUser current) {
+    }
+
+    /// The result of a locked login attempt: the service outcome plus
+    /// the user transition to notify.
+    private record LoginAttempt(LocalUserService.Outcome outcome, UserTransition transition) {
+    }
+
+    /// Notifies the user-switch listeners outside the session lock.
+    ///
+    /// Transitions that keep the same user are skipped, and a listener
+    /// failure is logged and never propagates, so one broken consumer
+    /// cannot break the login flow.
+    private void fireUserSwitched(UserTransition transition) {
+        LocalUser previous = transition.previous();
+        LocalUser current = transition.current();
+        if (previous == current
+                || (previous != null && current != null && previous.getId().equals(current.getId()))) {
+            return;
+        }
+        for (UserSwitchListener listener : userSwitchListeners) {
+            try {
+                listener.onUserSwitched(previous, current);
+            } catch (RuntimeException failure) {
+                LOG.warning("[LocalUser] a user-switch listener failed", failure);
+            }
         }
     }
 

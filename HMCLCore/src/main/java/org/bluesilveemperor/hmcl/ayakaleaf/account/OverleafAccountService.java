@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later WITH AdditionRef-HMCL
 package org.bluesilveemperor.hmcl.ayakaleaf.account;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.bluesilveemperor.hmcl.ayakaleaf.crypto.SecretBox;
@@ -22,6 +23,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -46,8 +50,8 @@ import static org.bluesilveemperor.hmcl.util.logging.Logger.LOG;
 /// - [initialize] binds the credential box, the storage location, the
 ///   installation directory id and the admin-name seam once at startup.
 /// - [getOrCreateAccount], [login], [resetPassword],
-///   [deleteServerAccount] and [ensureServerAdmin] are blocking and
-///   must run on an I/O scheduler.
+///   [deleteServerAccount], [listServerAccounts] and
+///   [ensureServerAdmin] are blocking and must run on an I/O scheduler.
 /// - Failures surface as [OverleafAccountException] with a localized,
 ///   password-free message; the clear password never enters any log,
 ///   exception or stored value outside the encrypted box.
@@ -300,6 +304,281 @@ public final class OverleafAccountService {
             stored.remove(normalizeUserName(targetLocalUserName));
             saveCredentials(stored);
         }
+    }
+
+    /// One server-side account row of the admin account list (FR-035).
+    ///
+    /// @param id the server user id
+    /// @param email the login email
+    /// @param displayName the profile name, falling back to the email
+    /// @param admin whether the account is a site administrator
+    /// @param suspended whether the account is suspended (login refused)
+    /// @param deleted whether the account was (soft-)deleted
+    /// @param inactive whether the account never logged in
+    /// @param signedUpAt the sign-up instant, or `null` when unknown
+    public record ServerAccount(
+            String id,
+            String email,
+            String displayName,
+            boolean admin,
+            boolean suspended,
+            boolean deleted,
+            boolean inactive,
+            @Nullable Instant signedUpAt) {
+    }
+
+    /// Lists the server accounts matching `query` (FR-035): an empty
+    /// query returns every account within the server's page limit.
+    ///
+    /// The flow signs this installation's claimed administrator in and
+    /// posts `POST /admin/users/search` with the per-session CSRF token,
+    /// mirroring the reference admin endpoints. Collaboration accounts
+    /// (`@collab.ayaka.local`) are recognized by the caller through
+    /// [CollabCredentials#isCollabAccount] and rendered with their
+    /// decoded display name, full email and sign-up time.
+    ///
+    /// @param query the search keyword, or empty for all accounts
+    /// @return the matching server accounts; empty when none match
+    /// @throws OverleafAccountException on any failure; never carries a password
+    public static List<ServerAccount> listServerAccounts(String query) throws OverleafAccountException {
+        String keyword = query.trim();
+        synchronized (OverleafAccountService.class) {
+            Map<String, StoredCredential> stored = loadCredentials();
+            AdminSession admin = beginAdminSession(stored);
+            HttpRequest request = jsonRequest("/admin/users/search")
+                    .header("Cookie", "ol-csrfToken=" + admin.csrf()
+                            + "; overleaf.sid=" + admin.sessionCookie())
+                    .header("X-Csrf-Token", admin.csrf())
+                    .POST(HttpRequest.BodyPublishers.ofString(
+                            "{\"search\":" + gsonQuote(keyword) + "}", StandardCharsets.UTF_8))
+                    .build();
+            HttpResponse<String> response = send(request, admin.email());
+            if (response.statusCode() == 403) {
+                throw new OverleafAccountException(OverleafAccountException.Kind.ADMIN_OPERATION_REJECTED,
+                        localize("ayaka.account.error.admin_no_permission"), admin.email(), null, null);
+            }
+            if (response.statusCode() != 200) {
+                throw new OverleafAccountException(OverleafAccountException.Kind.ADMIN_OPERATION_REJECTED,
+                        localize("ayaka.account.error.admin_rejected", response.statusCode()),
+                        admin.email(), null, null);
+            }
+            return parseServerAccounts(response.body());
+        }
+    }
+
+    /// Suspends or re-enables the server account `userId` (FR-034): a
+    /// suspended account cannot log in immediately and its live sessions
+    /// become invalid on the next authentication; re-enabling restores
+    /// the login.
+    ///
+    /// @param userId the server user id
+    /// @param suspended whether the account is suspended
+    /// @throws OverleafAccountException on any failure; never carries a password
+    public static void setServerAccountSuspended(String userId, boolean suspended)
+            throws OverleafAccountException {
+        adminUpdateUser(userId, "{\"suspended\":" + suspended + "}");
+    }
+
+    /// Resets the server password of `userId` to `newPassword` through
+    /// the admin endpoint (FR-034). The server requires at least 8
+    /// characters and rejects weak passwords —
+    /// [generateTemporaryPassword] always satisfies the policy.
+    ///
+    /// @param userId the server user id
+    /// @param newPassword the new clear password; never logged
+    /// @throws OverleafAccountException on any failure; never carries the password
+    public static void resetServerAccountPassword(String userId, String newPassword)
+            throws OverleafAccountException {
+        if (newPassword == null || newPassword.isBlank() || newPassword.length() < 8) {
+            throw new OverleafAccountException(OverleafAccountException.Kind.ADMIN_OPERATION_REJECTED,
+                    localize("ayaka.account.error.password_too_short"), null, null, null);
+        }
+        adminUpdateUser(userId, "{\"password\":" + gsonQuote(newPassword) + "}");
+    }
+
+    /// Grants or revokes the site-administrator role of `userId`
+    /// (FR-034).
+    ///
+    /// @param userId the server user id
+    /// @param admin whether the account becomes a site administrator
+    /// @throws OverleafAccountException on any failure; never carries a password
+    public static void setServerAccountAdmin(String userId, boolean admin)
+            throws OverleafAccountException {
+        adminUpdateUser(userId, "{\"isAdmin\":" + admin + "}");
+    }
+
+    /// Generates a random server password for an admin-side password
+    /// reset (FR-034): 20 characters from the confusion-free alphabet
+    /// plus a guaranteed digit and uppercase letter, satisfying the
+    /// server's weak-password policy.
+    ///
+    /// @return the clear password; shown once by the caller, never logged
+    public static String generateTemporaryPassword() {
+        StringBuilder password = new StringBuilder(22);
+        for (int i = 0; i < 20; i++) {
+            password.append(PASSWORD_ALPHABET.charAt(RANDOM.nextInt(PASSWORD_ALPHABET.length())));
+        }
+        password.append('7').append('K');
+        return password.toString();
+    }
+
+    /// Posts one field update to `POST /admin/user/:id/update` through
+    /// the authenticated admin session (FR-034).
+    ///
+    /// @param userId the server user id
+    /// @param jsonField the JSON field literal to set, e.g. `{"suspended":true}`
+    /// @throws OverleafAccountException on any failure; never carries a password
+    private static void adminUpdateUser(String userId, String jsonField)
+            throws OverleafAccountException {
+        if (userId == null || userId.isBlank()) {
+            throw new OverleafAccountException(OverleafAccountException.Kind.ADMIN_OPERATION_REJECTED,
+                    localize("ayaka.account.error.missing_account_id"), null, null, null);
+        }
+        synchronized (OverleafAccountService.class) {
+            Map<String, StoredCredential> stored = loadCredentials();
+            AdminSession admin = beginAdminSession(stored);
+            HttpRequest request = jsonRequest("/admin/user/" + userId + "/update")
+                    .header("Cookie", "ol-csrfToken=" + admin.csrf()
+                            + "; overleaf.sid=" + admin.sessionCookie())
+                    .header("X-Csrf-Token", admin.csrf())
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonField, StandardCharsets.UTF_8))
+                    .build();
+            HttpResponse<String> response = send(request, admin.email());
+            if (response.statusCode() == 403) {
+                throw new OverleafAccountException(OverleafAccountException.Kind.ADMIN_OPERATION_REJECTED,
+                        localize("ayaka.account.error.admin_no_permission"), admin.email(), null, null);
+            }
+            if (response.statusCode() / 100 != 2) {
+                throw new OverleafAccountException(OverleafAccountException.Kind.ADMIN_OPERATION_REJECTED,
+                        localize("ayaka.account.error.admin_rejected", response.statusCode()),
+                        admin.email(), null, null);
+            }
+        }
+    }
+
+    /// The authenticated session of the installation administrator.
+    ///
+    /// @param email the administrator account email
+    /// @param csrf the per-session CSRF token
+    /// @param sessionCookie the fresh `overleaf.sid` value
+    private record AdminSession(String email, String csrf, String sessionCookie) {
+    }
+
+    /// Signs this installation's claimed administrator in and returns
+    /// the authenticated admin session with the per-session CSRF token.
+    ///
+    /// @param stored the decrypted credential store
+    /// @return the admin session for management requests
+    /// @throws OverleafAccountException when no admin name is claimed or
+    ///         the stored admin credential fails to log in
+    private static AdminSession beginAdminSession(Map<String, StoredCredential> stored)
+            throws OverleafAccountException {
+        AdminNameAccess adminAccess = adminNameAccess;
+        String adminName = adminAccess == null ? "" : adminAccess.get();
+        if (adminName.isBlank()) {
+            throw new OverleafAccountException(OverleafAccountException.Kind.LOCAL_USER_MISSING,
+                    localize("ayaka.account.error.admin_missing"), null, null, null);
+        }
+        StoredCredential adminCredential = stored.get(normalizeUserName(adminName));
+        if (adminCredential == null) {
+            throw new OverleafAccountException(OverleafAccountException.Kind.CREDENTIAL_INVALID,
+                    localize("ayaka.account.error.missing_credential", adminName), null, null, null);
+        }
+        String adminSid = loginRequest(adminCredential.toAccount());
+        String csrf = fetchSessionCsrf(adminCredential.email(), adminSid);
+        return new AdminSession(adminCredential.email(), csrf, adminSid);
+    }
+
+    /// Parses the `users[]` array of the admin search response; the
+    /// field names tolerate both snake_case and camelCase variants, and
+    /// rows without an id or email are skipped.
+    ///
+    /// @param body the response body of `POST /admin/users/search`
+    /// @return the parsed server accounts; empty when nothing parses
+    private static List<ServerAccount> parseServerAccounts(String body) {
+        List<ServerAccount> accounts = new ArrayList<>();
+        JsonObject root;
+        try {
+            root = JsonParser.parseString(body).getAsJsonObject();
+        } catch (RuntimeException broken) {
+            return accounts;
+        }
+        if (!root.has("users") || !root.get("users").isJsonArray()) {
+            return accounts;
+        }
+        for (JsonElement element : root.getAsJsonArray("users")) {
+            if (!element.isJsonObject()) {
+                continue;
+            }
+            JsonObject user = element.getAsJsonObject();
+            String id = stringField(user, "id");
+            String email = stringField(user, "email");
+            if (id.isEmpty() || email.isEmpty()) {
+                continue;
+            }
+            String name = (stringField(user, "first_name", "firstName") + " "
+                    + stringField(user, "last_name", "lastName")).trim();
+            accounts.add(new ServerAccount(
+                    id,
+                    email,
+                    name.isEmpty() ? email : name,
+                    booleanField(user, "isAdmin"),
+                    booleanField(user, "suspended"),
+                    booleanField(user, "deleted"),
+                    booleanField(user, "inactive"),
+                    instantField(user, "signUpDate", "signUpDate_")));
+        }
+        return accounts;
+    }
+
+    /// Returns the first present string field, or an empty string.
+    private static String stringField(JsonObject object, String... names) {
+        for (String name : names) {
+            if (object.has(name) && object.get(name).isJsonPrimitive()
+                    && object.get(name).getAsJsonPrimitive().isString()) {
+                return object.get(name).getAsString();
+            }
+        }
+        return "";
+    }
+
+    /// Returns the first present boolean field, or `false`.
+    private static boolean booleanField(JsonObject object, String... names) {
+        for (String name : names) {
+            if (object.has(name) && object.get(name).isJsonPrimitive()
+                    && object.get(name).getAsJsonPrimitive().isBoolean()) {
+                return object.get(name).getAsBoolean();
+            }
+        }
+        return false;
+    }
+
+    /// Returns the first present instant field — an ISO-8601 string or an
+    /// epoch-milliseconds number — or `null` when absent or unparsable.
+    private static @Nullable Instant instantField(JsonObject object, String... names) {
+        for (String name : names) {
+            if (!object.has(name) || !object.get(name).isJsonPrimitive()) {
+                continue;
+            }
+            JsonElement value = object.get(name);
+            if (value.getAsJsonPrimitive().isNumber()) {
+                long millis = value.getAsLong();
+                return millis > 0 ? Instant.ofEpochMilli(millis) : null;
+            }
+            if (value.getAsJsonPrimitive().isString()) {
+                String text = value.getAsString();
+                try {
+                    return Instant.parse(text);
+                } catch (RuntimeException notInstant) {
+                    try {
+                        return OffsetDateTime.parse(text).toInstant();
+                    } catch (RuntimeException alsoNotInstant) {
+                        return null;
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     /// Claims the server-admin role for `localUserName` when this
