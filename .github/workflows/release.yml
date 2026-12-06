@@ -142,6 +142,13 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      # Checked out for the release notes step: git-cliff needs the full
+      # history and the tags to render the current tag's commit range.
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          fetch-tags: true
       - name: Download distribution
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
@@ -210,6 +217,24 @@ jobs:
             echo "::error::Expected 3 CollabLite platform packages, found $count" >&2
             exit 1
           fi
+      # Release notes list only what was updated or fixed, grouped by
+      # conventional commit type via the repo's cliff.toml. `--current`
+      # renders the commits that belong to the checked-out tag, so the
+      # section always matches the tag being released even when a lower
+      # version is tagged later than a higher one.
+      - name: Generate release notes
+        shell: bash
+        run: |
+          GC_VERSION=2.14.2
+          GC_ASSET="git-cliff-${GC_VERSION}-x86_64-unknown-linux-gnu"
+          curl -fsSL -O "https://github.com/orhun/git-cliff/releases/download/v${GC_VERSION}/${GC_ASSET}.tar.gz"
+          curl -fsSL -O "https://github.com/orhun/git-cliff/releases/download/v${GC_VERSION}/${GC_ASSET}.tar.gz.sha512"
+          sha512sum -c "${GC_ASSET}.tar.gz.sha512"
+          tar -xzf "${GC_ASSET}.tar.gz"
+          # The tarball extracts into a directory named after the version.
+          "./git-cliff-${GC_VERSION}/git-cliff" --current --strip all -o release_notes.md
+          echo "--- Generated release notes ---"
+          cat release_notes.md
       - name: Create GitHub release
         shell: bash
         env:
@@ -217,10 +242,10 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           cd dist
-          # The release job never checks out the repository, so the target
-          # repo must be named explicitly; gh cannot infer it without a git
-          # working tree.
+          # gh runs from the dist directory without a git working tree, so
+          # the target repo must be named explicitly.
           # The title is the bare tag name (e.g. "v1.1.0") by design.
+          # The body is the git-cliff changelog for this tag's commit range.
           gh release create "$GITHUB_REF_NAME" \
             AyakaLeafLauncher-*.jar AyakaLeafLauncher-*.jar.sha256 \
             AyakaLeafLauncher-*.exe AyakaLeafLauncher-*.exe.sha256 \
@@ -229,4 +254,4 @@ jobs:
             collablite-*.zip collablite-*.zip.sha256 \
             --repo "$GITHUB_REPOSITORY" \
             --title "$GITHUB_REF_NAME" \
-            --generate-notes
+            --notes-file "$GITHUB_WORKSPACE/release_notes.md"
