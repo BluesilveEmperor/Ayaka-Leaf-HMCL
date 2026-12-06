@@ -109,9 +109,12 @@ Overleaf 兼容的 LaTeX 在线工作台（Overleaf Server Pro + git-bridge + Mo
 ### 离线部署（runtime.7z）
 
 `runtime.7z`（约 4.2 GB）是打包好的服务栈镜像离线分发包，**按启动器版本分文件夹**
-存放于分发网盘。使用方式：
+存放。**暂时的下载位置**：分发网盘启用前，请前往
+[BluesilveEmperor/Ayaka-Leaf-PCL](https://github.com/BluesilveEmperor/Ayaka-Leaf-PCL)
+仓库获取 `runtime.7z`。使用方式：
 
-1. 在网盘中找到与当前启动器版本**完全一致**的文件夹，下载其中的 `runtime.7z`；
+1. 在上述临时下载位置找到与当前启动器版本**完全一致**的文件夹，下载其中的
+   `runtime.7z`；
 2. 解压得到镜像 tar 包；
 3. 在启动器「镜像」页导入这些 tar 包，随后按正常流程部署（拉取步骤会被本地镜像
    命中而跳过）。
@@ -203,9 +206,9 @@ OpenJFX 运行时（含原生库）直接内嵌进 jar，首次启动自解压�
 - 本启动器代码以 **GPL-3.0-or-later WITH AdditionRef-HMCL** 授权（继承自上游
   HMCL，详见仓库根目录 `LICENSE`）。
 - 启动器**不分发** Overleaf 本体：Overleaf Pro / git-bridge / MongoDB 镜像由用户
-  在运行时从 `ghcr.io` 拉取，或通过网盘的 `runtime.7z` 自行获取；Overleaf 及其
-  相关组件遵循其各自的上游许可证（Overleaf 社区版为 AGPL-3.0），对应源码可在其
-  上游仓库获取。
+  在运行时从 `ghcr.io` 拉取，或通过 `runtime.7z` 离线分发包自行获取（临时下载
+  位置见上文「离线部署」）；Overleaf 及其相关组件遵循其各自的上游许可证
+  （Overleaf 社区版为 AGPL-3.0），对应源码可在其上游仓库获取。
 - 协作功能使用的 EasyTier 核心二进制（Apache-2.0）在首次使用时从官方 Release
   按固定 SHA-256 摘要校验下载，不随主程序启动器分发；CollabLite 分发包例外——
   打包时按同一固定 SHA-256 摘要下载并校验后随 zip 一起分发，以便受邀队友开箱即用。

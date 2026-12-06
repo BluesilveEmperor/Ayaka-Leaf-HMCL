@@ -220,6 +220,7 @@ jobs:
           # The release job never checks out the repository, so the target
           # repo must be named explicitly; gh cannot infer it without a git
           # working tree.
+          # The title is the bare tag name (e.g. "v1.1.0") by design.
           gh release create "$GITHUB_REF_NAME" \
             AyakaLeafLauncher-*.jar AyakaLeafLauncher-*.jar.sha256 \
             AyakaLeafLauncher-*.exe AyakaLeafLauncher-*.exe.sha256 \
@@ -227,5 +228,5 @@ jobs:
             AyakaLeafLauncher-*.deb AyakaLeafLauncher-*.deb.sha256 \
             collablite-*.zip collablite-*.zip.sha256 \
             --repo "$GITHUB_REPOSITORY" \
-            --title "AyakaLeafLauncher $VERSION" \
+            --title "$GITHUB_REF_NAME" \
             --generate-notes
