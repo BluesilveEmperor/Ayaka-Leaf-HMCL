@@ -10,6 +10,7 @@
 
 | 文档 | 说明 |
 | --- | --- |
+| [pcl-parity-acceptance.md](pcl-parity-acceptance.md) | PCL 功能对齐人工验收清单：中文模板库、宏包管理、Pandoc 导入、双向同步、编辑体验增强、MCP、协作配对、账号管理、多用户、环境自检、CollabLite 共 11 项能力的逐场景验收步骤与通过标准 |
 | [synctex-acceptance.md](synctex-acceptance.md) | 联动精度人工验收清单：行内公式收窄、display/align 完整框住、多栏不误亮、synctex.gz 缺失回退四类场景共 10 组实测用例（含 main.tex 夹具） |
 | [Contributing.md](Contributing.md)（[简体](Contributing_zh_Hans.md) / [繁體](Contributing_zh_Hant.md)） | 构建与调试指南（沿用上游 HMCL 的构建体系与调试选项说明） |
 | [Localization.md](Localization.md)（[简体](Localization_zh_Hans.md) / [繁體](Localization_zh_Hant.md)） | 本地化指南：`I18N*.properties` 的维护与新增语言流程 |
