@@ -7,9 +7,6 @@ import com.google.gson.JsonParser;
 import org.bluesilveemperor.hmcl.ayakaleaf.container.ContainerEngine;
 import org.bluesilveemperor.hmcl.ayakaleaf.container.EngineDiscovery;
 import org.bluesilveemperor.hmcl.ayakaleaf.container.EngineResult;
-import org.bluesilveemperor.hmcl.ayakaleaf.container.ProcessRunner;
-import org.bluesilveemperor.hmcl.util.platform.OperatingSystem;
-import org.bluesilveemperor.hmcl.util.platform.SystemUtils;
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;
 
@@ -49,9 +46,6 @@ public final class EnvironmentCheckService {
     /// The hard timeout of one engine probe.
     private static final long PROBE_TIMEOUT_MILLIS = 15_000;
 
-    /// The hard timeout of one elevated repair command; installs may download.
-    private static final long REPAIR_TIMEOUT_MILLIS = 1_800_000;
-
     /// Wires the persisted passed-marker file (FR-040); idempotent.
     ///
     /// @param markerFile the marker file path, normally `state/env-check-passed.json`
@@ -75,7 +69,7 @@ public final class EnvironmentCheckService {
 
     /// Rechecks the single engine with the given id (FR-039, retryable), blocking.
     ///
-    /// @param id the engine machine name, e.g. `wslc`, `docker` or `podman`
+    /// @param id the engine machine name, e.g. `docker` or `podman`
     /// @return the fresh check item, or empty when the platform has no such candidate
     public static Optional<CheckItem> check(String id) {
         for (ContainerEngine candidate : EngineDiscovery.candidates()) {
@@ -122,57 +116,15 @@ public final class EnvironmentCheckService {
     }
 
     /// Executes the official repair command of an automatically repairable
-    /// item (FR-039), blocking. On Windows the command is relayed through
-    /// PowerShell's `Start-Process -Verb RunAs -Wait`, so the UAC consent
-    /// dialog handles the elevation. Items without an automatic repair
-    /// return their manual guidance instead of running anything.
+    /// item (FR-039), blocking. No current check item carries an automatic
+    /// repair command on the supported platforms, so the manual guidance
+    /// is returned instead of running anything.
     ///
     /// @param item the missing check item to repair
     /// @return the repair outcome; [RepairOutcome#submitted] is `true` only
     ///         when the command finished successfully
     public static RepairOutcome repair(CheckItem item) {
-        String command = item.repairCommand();
-        CheckItem.RepairKind kind = item.repairKind();
-        if (command == null || (kind != CheckItem.RepairKind.AUTO_COMMAND
-                && kind != CheckItem.RepairKind.RESTART_REQUIRED)) {
-            return new RepairOutcome(false, item.guidance());
-        }
-        if (OperatingSystem.CURRENT_OS != OperatingSystem.WINDOWS) {
-            return new RepairOutcome(false, item.guidance());
-        }
-        return repairElevatedOnWindows(item, command);
-    }
-
-    /// Runs a `wsl …` style management command with UAC elevation through
-    /// PowerShell, waiting for the elevated process to finish.
-    private static RepairOutcome repairElevatedOnWindows(CheckItem item, String command) {
-        String[] parts = command.split("\\s+");
-        Path powershell = SystemUtils.which("powershell");
-        if (powershell == null) {
-            return new RepairOutcome(false, "未找到 powershell.exe，请手动以管理员身份运行：" + command);
-        }
-        // `Start-Process -Verb RunAs -Wait` raises the UAC consent dialog
-        // and waits for the elevated process; the repair arguments contain
-        // no quotes, so single-quoting each one is safe.
-        StringBuilder argumentList = new StringBuilder();
-        for (int i = 1; i < parts.length; i++) {
-            if (i > 1) {
-                argumentList.append(',');
-            }
-            argumentList.append('\'').append(parts[i]).append('\'');
-        }
-        String script = "Start-Process -FilePath '" + parts[0] + ".exe' -ArgumentList "
-                + argumentList + " -Verb RunAs -Wait";
-        EngineResult result = ProcessRunner.run(powershell,
-                List.of("-NoProfile", "-Command", script), REPAIR_TIMEOUT_MILLIS);
-        if (!result.isSuccess()) {
-            String error = firstLine(result.getErrorText());
-            return new RepairOutcome(false, "修复命令未能执行（用户取消或执行失败）："
-                    + (error.isBlank() ? "未知原因" : error));
-        }
-        return new RepairOutcome(true, item.repairKind() == CheckItem.RepairKind.RESTART_REQUIRED
-                ? "修复命令已执行。请重启电脑后再回来重测。"
-                : "修复命令已执行，请重测。");
+        return new RepairOutcome(false, item.guidance());
     }
 
     /// Probes one candidate engine: existence and version usability (FR-039).
@@ -193,23 +145,6 @@ public final class EnvironmentCheckService {
     private static CheckItem missingItemFor(ContainerEngine engine, EngineResult probe,
                                             boolean executableMissing) {
         String reason = firstLine(probe.getErrorText());
-        if ("wslc".equals(engine.getName())) {
-            if (!executableMissing) {
-                return new CheckItem(engine.getName(), engine.getDisplayName(), false,
-                        reason.isBlank() ? "未能正常应答" : reason, CheckItem.RepairKind.MANUAL, null,
-                        "wslc 已安装但未能正常应答。请以管理员身份运行 `wsl --update` 修复 WSL，或重启电脑后重测。");
-            }
-            if (SystemUtils.which("wsl") != null) {
-                // WSL is installed but older than 3.0: the in-place upgrade
-                // needs no reboot.
-                return new CheckItem(engine.getName(), engine.getDisplayName(), false,
-                        "未找到 wslc.exe（需要 WSL 3.0 或更高版本）", CheckItem.RepairKind.AUTO_COMMAND,
-                        "wsl --update", "请以管理员身份运行 `wsl --update` 将 WSL 升级到 3.0 或更高版本。");
-            }
-            return new CheckItem(engine.getName(), engine.getDisplayName(), false,
-                    "未安装 WSL", CheckItem.RepairKind.RESTART_REQUIRED, "wsl --install --no-distribution",
-                    "本机尚未安装 WSL。执行修复命令安装 WSL，完成后需重启电脑再回来重测。");
-        }
         if (executableMissing) {
             return new CheckItem(engine.getName(), engine.getDisplayName(), false,
                     "未安装 " + engine.getDisplayName(), CheckItem.RepairKind.MANUAL, null,

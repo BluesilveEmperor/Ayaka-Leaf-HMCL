@@ -97,15 +97,6 @@ data class CollabLitePlatform(
 /// The platforms CollabLite ships a self-contained package for.
 val collabLitePlatforms = listOf(
     CollabLitePlatform(
-        name = "windows-x86_64",
-        archiveName = "easytier-windows-x86_64-v$EASYTIER_VERSION.zip",
-        archiveDigest = "27af91e270e554709b048bd32327fefd2dfce5062ae1e8701af7550c6f525f84",
-        coreFile = "easytier-core.exe",
-        coreDigest = "da7eb2d24b5416f3d3407636949e964a0750e3f9dc53a828cb6799a57ead445d",
-        cliFile = "easytier-cli.exe",
-        cliDigest = "d8783e851e944b44a9b71b39fd02f227ec0a2a82b3165c55ead5dd32dcde53a1",
-    ),
-    CollabLitePlatform(
         name = "macos-arm64",
         archiveName = "easytier-macos-aarch64-v$EASYTIER_VERSION.zip",
         archiveDigest = "4be1882d1aa36d31c1d6ba0596f2cf8a097e371f8da124212324b2e0f8df7e4b",
@@ -311,16 +302,6 @@ val prepareEasyTierTasks: Map<String, TaskProvider<Task>> = collabLitePlatforms.
     }
 }
 
-/// The Windows launcher script: runs the bundled jlink runtime from the
-/// package root. Written with CRLF line endings for `cmd`.
-val WINDOWS_LAUNCHER = """
-@echo off
-rem CollabLite launcher: runs the bundled jlink runtime.
-setlocal
-set "DIR=%~dp0"
-"%DIR%runtime\bin\java.exe" -jar "%DIR%lib\collablite.jar" %*
-""".trimIndent()
-
 /// The macOS/Linux launcher script: runs the bundled jlink runtime from the
 /// package root.
 val UNIX_LAUNCHER = """
@@ -366,9 +347,9 @@ fun runJlink(platform: CollabLitePlatform, targetJdkHome: String?, imageDir: Fil
 // `java.home`-parent candidate without any path configuration:
 //
 //     collablite/
-//       collablite.bat | collablite.sh
-//       easytier-core[.exe]
-//       easytier-cli[.exe]
+//       collablite.sh
+//       easytier-core
+//       easytier-cli
 //       lib/collablite.jar
 //       runtime/            (the jlink image; java.home of the launch)
 val packageCollabLiteTasks: List<Task> = collabLitePlatforms.map { platform ->
@@ -380,7 +361,6 @@ val packageCollabLiteTasks: List<Task> = collabLitePlatforms.map { platform ->
     // Resolved at configuration time so the execution-time predicate never
     // touches project state.
     val targetJdkHome = providers.gradleProperty("collabLiteJdk.${platform.name}").orNull
-    val isWindowsPackage = platform.name.startsWith("windows")
     val zipName = "collablite-${project.version}-${platform.name}.zip"
 
     tasks.register<Zip>("packageCollabLite-${platform.name}") {
@@ -395,10 +375,10 @@ val packageCollabLiteTasks: List<Task> = collabLitePlatforms.map { platform ->
         destinationDirectory.set(distributionDir)
 
         // Up-to-date wiring: rebuild when the jar, the verified EasyTier
-        // executables or the launcher scripts change.
+        // executables or the launcher script change.
         inputs.file(jarPath)
         inputs.property("collabLiteModules", collabLiteModules.joinToString(","))
-        inputs.property("collabLiteLauncherScripts", if (isWindowsPackage) WINDOWS_LAUNCHER else UNIX_LAUNCHER)
+        inputs.property("collabLiteLauncherScript", UNIX_LAUNCHER)
         inputs.files(
             cacheDir.map { it.file(platform.coreFile) },
             cacheDir.map { it.file(platform.cliFile) },
@@ -438,15 +418,9 @@ val packageCollabLiteTasks: List<Task> = collabLitePlatforms.map { platform ->
             val stage = stageDir.get().asFile
             stage.deleteRecursively()
             stage.mkdirs()
-            if (isWindowsPackage) {
-                File(stage, "collablite.bat").writeText(
-                    WINDOWS_LAUNCHER.replace("\n", "\r\n"), Charsets.UTF_8
-                )
-            } else {
-                val script = File(stage, "collablite.sh")
-                script.writeText(UNIX_LAUNCHER, Charsets.UTF_8)
-                script.setExecutable(true, false)
-            }
+            val script = File(stage, "collablite.sh")
+            script.writeText(UNIX_LAUNCHER, Charsets.UTF_8)
+            script.setExecutable(true, false)
         }
 
         into("collablite") {

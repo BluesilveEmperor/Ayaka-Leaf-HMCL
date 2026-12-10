@@ -24,14 +24,14 @@ self-updates.*
 
 ## 简介
 
-AyakaLeafLauncher 是一个开源、跨平台的桌面启动器：它在本机容器环境中一键部署
+AyakaLeafLauncher 是一个开源桌面启动器（支持 Linux 与 macOS）：它在本机容器环境中一键部署
 Overleaf 兼容的 LaTeX 在线工作台（Overleaf Server Pro + git-bridge + MongoDB
 三容器服务栈），并通过内置的 JavaFX WebView 工作台窗口提供开箱即用的编辑体验。
 
 核心能力：
 
-- **一键部署**：自动发现本机可用的容器引擎（Windows 上的 WSL / Docker Desktop、
-  Linux 上的 docker / podman、macOS 上的 docker CLI），拉取镜像并启动完整服务栈；
+- **一键部署**：自动发现本机可用的容器引擎（Linux 上的 docker / podman、
+  macOS 上的 docker CLI），拉取镜像并启动完整服务栈；
   部署进度实时可见。
 - **首启环境自检**：首次启动（或部署前）逐项检测容器引擎可用性，缺失项标红并给出
   可视化修复引导（自动修复命令 / 手动指引）；上次全部通过后快速放行；环境未就绪时
@@ -60,7 +60,7 @@ Overleaf 兼容的 LaTeX 在线工作台（Overleaf Server Pro + git-bridge + Mo
   主机工作台；支持隐藏 IP、自定义公共节点。受邀方输入邀请码与显示名即自动注册并
   登录协作账号，全程零网页表单；同一邀请码重复加入复用既有账号。
 - **CollabLite 轻量协作客户端**：面向「只需加入他人协作」队友的免安装轻量客户端
-  （Windows / macOS / Linux，包体 ≤50MB、零运行时依赖），输入邀请码完成组网、
+  （macOS / Linux，包体 ≤50MB、零运行时依赖），输入邀请码完成组网、
   发现、转发与自动配对后展示凭据并打开协作页面，随主程序 Release 以
   zip + SHA-256 分发。
 - **MCP AI Agent 接入**：在本机回环地址提供 Streamable HTTP 的 MCP 服务（Bearer
@@ -82,7 +82,6 @@ Overleaf 兼容的 LaTeX 在线工作台（Overleaf Server Pro + git-bridge + Mo
 
 | 平台 | 容器引擎（按发现顺序） |
 | --- | --- |
-| Windows 10 1709+ / 11 | WSL（`wslc`，需 WSL 3.0+ 内置容器支持）；Docker Desktop（WSL2 后端） |
 | Linux（x86-64 / arm64） | docker CLI；podman CLI |
 | macOS 12+ | docker CLI（Docker Desktop / colima / OrbStack 均可） |
 
@@ -149,10 +148,10 @@ CollabLite（`CollabLite/` 子项目）是面向受邀队友的免安装轻量�
 jlink 产出自带最小化运行时的分发包：
 
 ```bash
-# 打包当前平台的 CollabLite 分发包（Windows 上产出 windows-x86_64）
+# 打包当前平台的 CollabLite 分发包（Linux 上产出 linux-x86_64）
 ./gradlew :CollabLite:packageCollabLite
 
-# Release 流水线在三个平台（windows-x86_64 / macos-arm64 / linux-x86_64）矩阵上
+# Release 流水线在两个平台（macos-arm64 / linux-x86_64）矩阵上
 # 各自打包，产物为 collablite-<version>-<platform>.zip（≤50MB）+ .sha256 校验文件
 ```
 

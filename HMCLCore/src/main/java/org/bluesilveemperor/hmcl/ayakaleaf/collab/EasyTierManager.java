@@ -908,20 +908,9 @@ public final class EasyTierManager {
     /// The supported component platforms and their pinned SHA-256 digests.
     ///
     /// The per-file digests come from the official EasyTier v2.6.4 release
-    /// archives (the Windows values cross-checked against the reference
-    /// project's pinned table); the archive digests are the official
-    /// GitHub release asset digests.
+    /// archives; the archive digests are the official GitHub release asset
+    /// digests.
     private enum Platform {
-        /// Windows on x86-64.
-        WINDOWS_X86_64("easytier-windows-x86_64-v" + VERSION + ".zip",
-                "27af91e270e554709b048bd32327fefd2dfce5062ae1e8701af7550c6f525f84",
-                "easytier-core.exe", "da7eb2d24b5416f3d3407636949e964a0750e3f9dc53a828cb6799a57ead445d",
-                "easytier-cli.exe", "d8783e851e944b44a9b71b39fd02f227ec0a2a82b3165c55ead5dd32dcde53a1"),
-        /// Windows on ARM64.
-        WINDOWS_ARM64("easytier-windows-arm64-v" + VERSION + ".zip",
-                "37023f8a3451c9234b17ee2089a03dc344ce90d803b5b359cb6c46682b0549b4",
-                "easytier-core.exe", "da912e2befd4c59c81228c0dac7e19f0190aa4221475117108ad2f0045b3065d",
-                "easytier-cli.exe", "295852b6d68ab5c675437f19f37e975e90d41814ec76eabc135d3eb367bfccd0"),
         /// Linux on x86-64.
         LINUX_X86_64("easytier-linux-x86_64-v" + VERSION + ".zip",
                 "61b659eaedba658fa66fe47d17e1426cdd77e5d02fa15fed447bb4357c09dfd6",
@@ -983,9 +972,6 @@ public final class EasyTierManager {
             throw new IOException("Unsupported architecture for collaboration: " + arch);
         }
         boolean arm64 = arch == Architecture.ARM64;
-        if (os == OperatingSystem.WINDOWS) {
-            return arm64 ? Platform.WINDOWS_ARM64 : Platform.WINDOWS_X86_64;
-        }
         if (os == OperatingSystem.LINUX) {
             return arm64 ? Platform.LINUX_AARCH64 : Platform.LINUX_X86_64;
         }
@@ -1152,7 +1138,7 @@ public final class EasyTierManager {
     }
 
     /// Extracts one archive entry, verifies its digest and moves it into
-    /// place, marking it executable on non-Windows systems.
+    /// place, marking it executable.
     private static void commitExtracted(ZipFile zip, String file, String digest, Path directory)
             throws IOException {
         ZipEntry entry = findEntry(zip, file);
@@ -1171,9 +1157,7 @@ public final class EasyTierManager {
             }
             throw new IOException("digest mismatch for " + file);
         }
-        if (OperatingSystem.CURRENT_OS != OperatingSystem.WINDOWS) {
-            temp.toFile().setExecutable(true, false);
-        }
+        temp.toFile().setExecutable(true, false);
         Files.move(temp, directory.resolve(file), StandardCopyOption.REPLACE_EXISTING);
     }
 

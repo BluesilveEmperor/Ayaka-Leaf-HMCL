@@ -11,7 +11,6 @@ jobs:
     name: build (${{ matrix.platform }})
 
     # Linux and macOS on both architectures are required gates.
-    # Windows is built on a best-effort basis only.
     strategy:
       fail-fast: false
       matrix:
@@ -24,12 +23,8 @@ jobs:
             os: macos-15-intel
           - platform: macos-arm64
             os: macos-latest
-          - platform: windows-x86_64
-            os: windows-latest
-            best-effort: true
 
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.best-effort || false }}
 
     steps:
     - uses: actions/checkout@v6
@@ -50,9 +45,6 @@ jobs:
         case "${{ runner.os }}" in
           Linux)
             xvfb-run --auto-servernum ./gradlew "${GRADLE_ARGS[@]}"
-            ;;
-          Windows)
-            ./gradlew.bat "${GRADLE_ARGS[@]}"
             ;;
           *)
             ./gradlew "${GRADLE_ARGS[@]}"
@@ -106,13 +98,6 @@ jobs:
       with:
         name: AyakaLeafLauncher-${{ env.SHORT_SHA }}-jar
         path: HMCL/build/libs/AyakaLeafLauncher-*.jar
-        archive: false
-    - name: Upload EXE
-      if: matrix.platform == 'linux-x86_64'
-      uses: actions/upload-artifact@v7
-      with:
-        name: AyakaLeafLauncher-${{ env.SHORT_SHA }}-exe
-        path: HMCL/build/libs/AyakaLeafLauncher-*.exe
         archive: false
     - name: Upload SH
       if: matrix.platform == 'linux-x86_64'

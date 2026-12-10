@@ -10,7 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-/// Adapter for docker-CLI-compatible engines (docker, podman) on Linux, macOS and Windows.
+/// Adapter for docker-CLI-compatible engines (docker, podman) on Linux and macOS.
 ///
 /// The executable is resolved once from the given command name (or absolute path) and
 /// verified with a `version` probe. All command executions spawn a fresh process and

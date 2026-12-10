@@ -25,8 +25,6 @@ public class NoEngineException extends Exception {
                     + "并确认当前用户具有引擎访问权限（docker 组或 rootless 配置）。";
             case MACOS -> "未找到可用的容器引擎。请安装并启动 Docker Desktop、colima 或 OrbStack 之一，"
                     + "并确认 `docker` 命令在终端可用。";
-            case WINDOWS -> "未找到可用的容器引擎。请将 WSL 升级到 3.0 或更高版本（wsl --update，"
-                    + "使用内置 wslc 容器工具），或安装 Docker Desktop for Windows。";
             default -> "当前平台没有可用的容器引擎支持。";
         };
     }

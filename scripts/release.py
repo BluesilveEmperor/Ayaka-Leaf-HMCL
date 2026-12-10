@@ -24,7 +24,7 @@ manual upload checklist instead.
 The local OS/architecture is auto-detected to pick the Gradle wrapper
 (gradlew.bat on Windows, ./gradlew elsewhere). The launcher artifacts
 themselves are platform independent, so a single local build produces all
-distributions (jar/exe/sh/deb).
+distributions (jar/sh/deb).
 """
 
 import argparse
@@ -42,7 +42,7 @@ PROJECT_PROPERTIES = ROOT / "config" / "project.properties"
 ARTIFACT_DIR = ROOT / "HMCL" / "build" / "libs"
 FALLBACK_REPO_URL = "https://github.com/BluesilveEmperor/Ayaka-Leaf-HMCL"
 VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
-ARTIFACT_EXTENSIONS = (".jar", ".exe", ".sh", ".deb")
+ARTIFACT_EXTENSIONS = (".jar", ".sh", ".deb")
 
 
 def detect_platform() -> str:

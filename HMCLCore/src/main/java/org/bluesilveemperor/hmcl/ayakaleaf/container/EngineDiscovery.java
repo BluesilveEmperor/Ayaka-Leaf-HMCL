@@ -14,7 +14,6 @@ import java.util.Optional;
 ///
 /// Candidate order:
 ///
-/// - Windows: `wslc` (WSL 3.0+ built-in) first, then `docker` (Docker Desktop);
 /// - Linux: `docker` first, then `podman`;
 /// - macOS: `docker` CLI (Docker Desktop / colima / OrbStack).
 ///
@@ -33,10 +32,6 @@ public final class EngineDiscovery {
     public static List<ContainerEngine> candidates() {
         List<ContainerEngine> list = new ArrayList<>();
         switch (OperatingSystem.CURRENT_OS) {
-            case WINDOWS -> {
-                list.add(new WslcEngine());
-                list.add(new DockerCliEngine("docker", "Docker Desktop"));
-            }
             case LINUX, FREEBSD -> {
                 list.add(new DockerCliEngine("docker", "Docker"));
                 list.add(new DockerCliEngine("podman", "Podman"));

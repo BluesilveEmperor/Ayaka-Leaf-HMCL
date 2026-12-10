@@ -149,16 +149,6 @@ public final class NetworkJoiner {
     /// digests — identical to the main application's pin table, so both
     /// sides verify the very same files (FR-043).
     private enum Platform {
-        /// Windows on x86-64.
-        WINDOWS_X86_64("easytier-core.exe",
-                "da7eb2d24b5416f3d3407636949e964a0750e3f9dc53a828cb6799a57ead445d",
-                "easytier-cli.exe",
-                "d8783e851e944b44a9b71b39fd02f227ec0a2a82b3165c55ead5dd32dcde53a1"),
-        /// Windows on ARM64.
-        WINDOWS_ARM64("easytier-core.exe",
-                "da912e2befd4c59c81228c0dac7e19f0190aa4221475117108ad2f0045b3065d",
-                "easytier-cli.exe",
-                "295852b6d68ab5c675437f19f37e975e90d41814ec76eabc135d3eb367bfccd0"),
         /// Linux on x86-64.
         LINUX_X86_64("easytier-core",
                 "35b854e0c5853c02733870488c977200f6aa06d09c08d5dc7f9f9e150e7be8d5",
@@ -710,14 +700,7 @@ public final class NetworkJoiner {
         String arch = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
         boolean x64 = "x86_64".equals(arch) || "amd64".equals(arch);
         boolean arm64 = "aarch64".equals(arch) || "arm64".equals(arch);
-        if (os.contains("windows")) {
-            if (x64) {
-                return Platform.WINDOWS_X86_64;
-            }
-            if (arm64) {
-                return Platform.WINDOWS_ARM64;
-            }
-        } else if (os.contains("linux")) {
+        if (os.contains("linux")) {
             if (x64) {
                 return Platform.LINUX_X86_64;
             }

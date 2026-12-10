@@ -226,7 +226,7 @@
 
 **场景 3：包体与校验**
 - 操作：检查 Release 分发物。
-- 期望：三个平台包（windows-x86_64 / macos-arm64 / linux-x86_64）
+- 期望：两个平台包（macos-arm64 / linux-x86_64）
   各 ≤50MB，附 `.sha256` 校验文件；包内 easytier-core/easytier-cli
   与主程序使用同一 v2.6.4 SHA-256 pin。
 

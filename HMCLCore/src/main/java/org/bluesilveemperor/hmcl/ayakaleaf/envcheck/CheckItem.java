@@ -12,7 +12,7 @@ import org.jetbrains.annotations.Nullable;
 /// re-running the check produces fresh items, which is what makes the check
 /// retryable.
 ///
-/// @param id the engine machine name, e.g. `wslc`, `docker` or `podman`
+/// @param id the engine machine name, e.g. `docker` or `podman`
 /// @param name the user-facing engine display name
 /// @param available whether the engine executable exists and answers the version probe
 /// @param detail the version text when available, otherwise the failure reason

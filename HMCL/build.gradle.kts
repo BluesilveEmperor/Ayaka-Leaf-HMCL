@@ -34,8 +34,6 @@ val versionRoot = System.getenv("VERSION_ROOT") ?: projectConfig.getProperty("ve
 val microsoftAuthId = System.getenv("MICROSOFT_AUTH_ID") ?: ""
 val curseForgeApiKey = System.getenv("CURSEFORGE_API_KEY") ?: ""
 
-val launcherExe = System.getenv("HMCL_LAUNCHER_EXE") ?: ""
-
 // A tag-triggered release build passes the exact tag version (without the leading "v")
 // via RELEASE_VERSION, bypassing the CI build-number/commit-suffix logic below.
 val releaseVersion = System.getenv("RELEASE_VERSION")
@@ -76,12 +74,9 @@ dependencies {
     implementation(libs.monet.fx)
     implementation(libs.nayuki.qrcodegen)
     implementation(libs.uuid.tools)
+    implementation(libs.hmclauncher)
 
     testImplementation(libs.jimfs)
-
-    if (launcherExe.isBlank()) {
-        implementation(libs.hmclauncher)
-    }
 }
 
 fun digest(algorithm: String, bytes: ByteArray): ByteArray = MessageDigest.getInstance(algorithm).digest(bytes)
@@ -208,6 +203,9 @@ tasks.shadowJar {
         "*-ppc", "*-ppc64le", "*-s390x", "*-armel",
     ).forEach { exclude("com/sun/jna/$it/**") }
 
+    // Windows is not a supported platform; only the shell launcher stub is shipped.
+    exclude("assets/HMCLauncher.exe")
+
     minimize {
         exclude(dependency("com.google.code.gson:.*:.*"))
         exclude(dependency("net.java.dev.jna:jna:.*"))
@@ -224,12 +222,6 @@ tasks.shadowJar {
         "Enable-Native-Access" to "ALL-UNNAMED",
         "Enable-Final-Field-Mutation" to "ALL-UNNAMED",
     )
-
-    if (launcherExe.isNotBlank()) {
-        into("assets") {
-            from(file(launcherExe))
-        }
-    }
 
     doLast {
         attachSignature(jarPath)
@@ -257,7 +249,7 @@ tasks.processResources {
 fun artifactFile(ext: String) = jarPath.resolveSibling(jarPath.nameWithoutExtension + '.' + ext)
 
 val makeExecutables = tasks.register("makeExecutables") {
-    val extensions = listOf("exe", "sh")
+    val extensions = listOf("sh")
 
     dependsOn(tasks.jar)
 

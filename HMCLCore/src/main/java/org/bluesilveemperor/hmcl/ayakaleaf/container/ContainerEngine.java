@@ -10,14 +10,14 @@ import java.util.List;
 
 /// Abstract container engine with a docker-CLI-compatible command surface.
 ///
-/// Implementations adapt concrete engines (docker/podman CLI, wslc.exe) to the unified
+/// Implementations adapt concrete engines (docker/podman CLI) to the unified
 /// command contract used by the Ayakaleaf service stack. All methods are
 /// <b>blocking</b>; callers must invoke them on an I/O scheduler
 /// (see `Schedulers.io()`), never on the JavaFX application thread.
 @NotNullByDefault
 public interface ContainerEngine {
 
-    /// Returns the short machine name of this engine, e.g. `docker`, `podman` or `wslc`.
+    /// Returns the short machine name of this engine, e.g. `docker` or `podman`.
     String getName();
 
     /// Returns the user-facing display name of this engine.
@@ -33,7 +33,7 @@ public interface ContainerEngine {
     /// @return the captured result, never `null`
     EngineResult execute(List<String> args, long timeoutMillis);
 
-    /// Returns the command verb used to list containers, e.g. `ps` (docker) or `list` (wslc).
+    /// Returns the command verb used to list containers, e.g. `ps`.
     default String containerListCommand() {
         return "ps";
     }
