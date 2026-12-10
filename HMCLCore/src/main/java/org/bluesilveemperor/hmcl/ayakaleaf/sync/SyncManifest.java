@@ -57,6 +57,13 @@ public final class SyncManifest {
     /// The per-file entries, keyed by the project-relative path.
     private List<Entry> files = new ArrayList<>();
 
+    /// Whether the manifest content changed since it was loaded (not
+    /// serialized); the cycle only saves when dirty, so a no-op round
+    /// never rewrites the file — the manifest write is precisely the
+    /// source of the watcher self-excitation loop (see
+    /// [FolderSyncService]).
+    private transient boolean dirty;
+
     /// One file entry: the last-synced hash of a project-relative file.
     public static final class Entry {
 
@@ -166,7 +173,9 @@ public final class SyncManifest {
     }
 
     /// Inserts or updates the entry of the given path with the given
-    /// hash and kind.
+    /// hash and kind; marks the manifest dirty only when the stored
+    /// values actually change (an identical upsert keeps a clean round
+    /// from rewriting the file).
     ///
     /// @param path the project-relative path
     /// @param sha256 the synced SHA-256 hex digest
@@ -176,10 +185,21 @@ public final class SyncManifest {
         Entry entry = find(path);
         if (entry == null) {
             files.add(new Entry(path, sha256, size, kind));
+            dirty = true;
+            return;
+        }
+        if (entry.sha256.equals(sha256) && entry.size == size && entry.kind.equals(kind)) {
             return;
         }
         files.remove(entry);
         files.add(new Entry(path, sha256, size, kind));
+        dirty = true;
+    }
+
+    /// Returns whether the manifest content changed since it was
+    /// loaded; only then does the cycle persist it.
+    public boolean isDirty() {
+        return dirty;
     }
 
     /// Loads the manifest of the bound directory; a missing, unreadable
@@ -217,7 +237,10 @@ public final class SyncManifest {
     public boolean save(Path localDir) {
         try {
             Path target = localDir.resolve(FILE_NAME);
-            Path temp = Files.createTempFile(localDir, ".ayaka-sync", ".tmp");
+            // The temp name starts with the manifest file name, so the
+            // watcher's exclusion prefix covers both the atomic-replace
+            // intermediate and the final file.
+            Path temp = Files.createTempFile(localDir, FILE_NAME, ".tmp");
             try {
                 Files.writeString(temp, GSON.toJson(this), StandardCharsets.UTF_8);
                 Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);

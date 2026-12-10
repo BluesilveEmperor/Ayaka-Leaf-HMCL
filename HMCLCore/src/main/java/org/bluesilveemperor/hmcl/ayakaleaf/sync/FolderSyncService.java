@@ -89,7 +89,8 @@ import static org.bluesilveemperor.hmcl.util.logging.Logger.LOG;
 ///   kept and the user is explicitly notified.
 /// - **Throttling (FR-019)**: identical error (and info) notices are
 ///   throttled to one per 10 minutes per binding; server rate limiting
-///   (HTTP 429) backs the binding off for 3 minutes.
+///   (HTTP 429) backs the binding off progressively (3 → 6 → 12
+///   minutes, reset after a cycle passes the download stage).
 /// - **v1 limits** (parity with the reference): deletes/renames never
 ///   propagate; modifications of existing binary files are never pushed
 ///   (the user is told to replace them in the workbench), new binary
@@ -122,9 +123,13 @@ public final class FolderSyncService {
     /// Identical notice throttle per binding (FR-019: 10 minutes).
     private static final long NOTICE_THROTTLE_MILLIS = 10 * 60_000;
 
-    /// The rate-limit backoff applied on HTTP 429 (the server limits
-    /// the login window to 120 seconds).
+    /// The base rate-limit backoff applied on HTTP 429; consecutive
+    /// hits double it up to a cap (3 → 6 → 12 minutes) so a fixed
+    /// short retry interval never keeps hammering the server limit.
     private static final long RATE_LIMIT_BACKOFF_MILLIS = 3 * 60_000;
+
+    /// The rate-limit backoff cap (4× the base = 12 minutes).
+    private static final long RATE_LIMIT_BACKOFF_CAP_MILLIS = 4 * RATE_LIMIT_BACKOFF_MILLIS;
 
     /// The 24-hex project ObjectId pattern.
     private static final Pattern PROJECT_ID_PATTERN = Pattern.compile("^[0-9a-fA-F]{24}$");
@@ -297,6 +302,11 @@ public final class FolderSyncService {
 
         /// The rate-limit backoff deadline (epoch millis).
         volatile long backoffUntilMillis;
+
+        /// The consecutive rate-limit backoff count (progressive
+        /// 3 → 6 → 12 minutes; reset once a cycle passes the download
+        /// stage).
+        volatile int backoffStreak;
 
         /// The last error-notice time for throttling.
         volatile long lastErrorNoticeMillis;
@@ -656,14 +666,13 @@ public final class FolderSyncService {
         try {
             zipBytes = client.downloadProjectZip(binding.projectId());
         } catch (OverleafWebException failure) {
-            if (isRateLimited(failure.getMessage())) {
-                runtime.backoffUntilMillis = System.currentTimeMillis() + RATE_LIMIT_BACKOFF_MILLIS;
-                LOG.warning("[Ayakaleaf][Sync] " + binding.projectName()
-                        + "：服务端限流（HTTP 429），暂停同步 3 分钟后自动恢复");
-            }
+            applyRateLimitBackoff(runtime, failure.getMessage());
             raiseError(runtime, "下载项目内容失败：" + failure.getMessage());
             return new SyncCycleStats(0, 0, 0, 1, failure.getMessage());
         }
+        // The download went through: a fresh success resets the
+        // progressive rate-limit backoff.
+        runtime.backoffStreak = 0;
 
         SyncManifest manifest = SyncManifest.load(localDir, binding.projectId());
         int pulled = 0;
@@ -817,9 +826,15 @@ public final class FolderSyncService {
                 raiseInfo(runtime, "本地部分修改将在工作台打开该项目后自动推送（当前未显示该项目）。");
             }
 
-            // 4) Persist the manifest and (on real activity) the last-sync time.
-            manifest.setLastSyncAtUtc(System.currentTimeMillis());
-            manifest.save(localDir);
+            // 4) Persist the manifest and (on real activity) the last-sync
+            //    time. The manifest is only written when its content
+            //    changed — a no-op round must not rewrite it: the
+            //    manifest write is precisely the source of the watcher
+            //    self-excitation loop (see [WatchServiceWatcher.drain]).
+            if (manifest.isDirty()) {
+                manifest.setLastSyncAtUtc(System.currentTimeMillis());
+                manifest.save(localDir);
+            }
             if (pulled + pushed + conflicts > 0) {
                 binding.setLastSyncAtUtc(System.currentTimeMillis());
                 persistBindings();
@@ -974,7 +989,13 @@ public final class FolderSyncService {
     /// The primary watcher: a recursive `WatchService` registration —
     /// every existing subdirectory registers for create/delete/modify
     /// events, newly created directories register on the fly, and an
-    /// overflow re-registers the whole tree.
+    /// overflow re-registers the whole tree. Events on sync's own
+    /// byproducts (the manifest and its temp file, conflict copies,
+    /// compile products, system noise) never fire the cycle — the
+    /// manifest write would otherwise re-trigger the watcher, forming
+    /// the「write manifest → trigger → download zip → write manifest」
+    /// self-excitation loop that exhausts the server's zip-download
+    /// rate limit (HTTP 429) within seconds.
     private static final class WatchServiceWatcher implements DirectoryWatcher {
 
         /// The platform watch service feeding the event loop.
@@ -1041,7 +1062,8 @@ public final class FolderSyncService {
 
         /// Consumes one event batch: registers newly created
         /// directories, re-registers the tree on overflow, fires the
-        /// debounce trigger; returns whether the loop should continue.
+        /// debounce trigger only when an event touched a synced file;
+        /// returns whether the loop should continue.
         private boolean drain(WatchKey key, Runnable onChange) {
             Path directory = keys.get(key);
             if (directory == null) {
@@ -1049,21 +1071,31 @@ public final class FolderSyncService {
                 return !closed;
             }
             boolean overflow = false;
+            boolean relevant = false;
             for (WatchEvent<?> event : key.pollEvents()) {
                 if (event.kind() == StandardWatchEventKinds.OVERFLOW) {
                     overflow = true;
                     continue;
                 }
+                if (!(event.context() instanceof Path context)) {
+                    continue;
+                }
+                Path absolute = directory.resolve(context);
                 if (event.kind() == StandardWatchEventKinds.ENTRY_CREATE) {
-                    Path created = directory.resolve((Path) event.context());
                     try {
-                        if (Files.isDirectory(created)) {
-                            registerTree(created);
+                        if (Files.isDirectory(absolute)) {
+                            registerTree(absolute);
                         }
                     } catch (IOException | DirectoryIteratorException unreadable) {
                         // A transient race (directory already gone) is fine;
                         // the poll cycle reconciles whatever was missed.
                     }
+                }
+                // Sync's own byproducts (manifest and temp file, conflict
+                // copies, compile products, system noise) never trigger a
+                // cycle; only a genuine synced-file event fires the debounce.
+                if (!relevant && !isWatcherEventExcluded(root, absolute)) {
+                    relevant = true;
                 }
             }
             boolean valid = key.reset();
@@ -1080,11 +1112,16 @@ public final class FolderSyncService {
                     LOG.warning("[Ayakaleaf][Sync] 本地监听已停止（目录不可用）：" + dead.getMessage());
                     return false;
                 }
+                // An overflow lost unknown events: treat it as relevant so
+                // the cycle reconciles whatever was missed.
+                relevant = true;
             }
             if (!valid) {
                 keys.remove(key);
             }
-            onChange.run();
+            if (relevant) {
+                onChange.run();
+            }
             return !closed && (!valid || !keys.isEmpty());
         }
 
@@ -1125,14 +1162,22 @@ public final class FolderSyncService {
             }, WATCH_POLL_FALLBACK_MILLIS, WATCH_POLL_FALLBACK_MILLIS, TimeUnit.MILLISECONDS);
         }
 
-        /// Computes the directory signature: one line per file with its
-        /// relative path, size and modification time.
+        /// Computes the directory signature: one line per synced file
+        /// (excluded files — the manifest above all — never appear, or
+        /// each round's manifest write would change the signature and
+        /// self-excite the fallback poll) with its relative path, size
+        /// and modification time.
         private static String directorySignature(Path root) {
             StringBuilder builder = new StringBuilder();
             try (Stream<Path> stream = Files.walk(root)) {
                 for (Path path : (Iterable<Path>) () -> stream.filter(Files::isRegularFile).iterator()) {
+                    String relPath = normalizeRelativePath(
+                            root.relativize(path).toString().replace('\\', '/'));
+                    if (relPath == null || isExcludedLocalFile(relPath)) {
+                        continue;
+                    }
                     try {
-                        builder.append(root.relativize(path)).append(':')
+                        builder.append(relPath).append(':')
                                 .append(Files.size(path)).append(':')
                                 .append(Files.getLastModifiedTime(path).toMillis()).append('\n');
                     } catch (IOException unreadable) {
@@ -1202,13 +1247,30 @@ public final class FolderSyncService {
         return files;
     }
 
+    /// Returns whether a watcher event on the given path should be
+    /// ignored: paths outside the watched root, paths that fail
+    /// normalization and every excluded local file (the manifest and
+    /// its temp file, conflict copies, compile products, system
+    /// noise) never trigger a cycle. Without this filter the manifest
+    /// write at the end of each round re-triggers the watcher, forming
+    /// the self-excitation loop that exhausts the server's
+    /// zip-download rate limit (HTTP 429).
+    private static boolean isWatcherEventExcluded(Path root, Path absolute) {
+        String relPath = normalizeRelativePath(
+                root.relativize(absolute).toString().replace('\\', '/'));
+        return relPath == null || isExcludedLocalFile(relPath);
+    }
+
     /// Returns whether a local file is excluded from sync: the manifest
     /// itself, conflict copies, Office lock files, sync-teX artifacts,
     /// system noise and LaTeX compile products.
     private static boolean isExcludedLocalFile(String relPath) {
         String fileName = relPath.contains("/")
                 ? relPath.substring(relPath.lastIndexOf('/') + 1) : relPath;
-        if (SyncManifest.FILE_NAME.equalsIgnoreCase(fileName)) {
+        // Prefix match also covers the atomic-replace temp file
+        // (`.ayaka-sync.json*.tmp`) so it neither triggers the watcher
+        // nor slips into the push candidates mid-save.
+        if (fileName.toLowerCase(Locale.ROOT).startsWith(SyncManifest.FILE_NAME)) {
             return true;
         }
         if (CONFLICT_COPY_PATTERN.matcher(fileName).find()) {
@@ -1464,14 +1526,22 @@ public final class FolderSyncService {
         }
     }
 
-    /// Applies the rate-limit backoff when the failure message mentions
-    /// HTTP 429.
-    private static void applyRateLimitBackoff(BindingRuntime runtime, @Nullable String message) {
-        if (isRateLimited(message)) {
-            runtime.backoffUntilMillis = System.currentTimeMillis() + RATE_LIMIT_BACKOFF_MILLIS;
-            LOG.warning("[Ayakaleaf][Sync] " + runtime.binding.projectName()
-                    + "：服务端限流（HTTP 429），暂停同步 3 分钟后自动恢复");
+    /// Applies the progressive rate-limit backoff when the failure
+    /// message mentions HTTP 429: the first hit backs off 3 minutes,
+    /// consecutive hits double it up to a 12-minute cap; returns the
+    /// applied backoff (0 when the failure is not a rate limit).
+    private static long applyRateLimitBackoff(BindingRuntime runtime, @Nullable String message) {
+        if (!isRateLimited(message)) {
+            return 0;
         }
+        runtime.backoffStreak++;
+        long backoffMillis = Math.min(
+                RATE_LIMIT_BACKOFF_MILLIS << Math.min(runtime.backoffStreak - 1, 2),
+                RATE_LIMIT_BACKOFF_CAP_MILLIS);
+        runtime.backoffUntilMillis = System.currentTimeMillis() + backoffMillis;
+        LOG.warning("[Ayakaleaf][Sync] " + runtime.binding.projectName()
+                + "：服务端限流（HTTP 429），暂停同步 " + (backoffMillis / 60_000) + " 分钟后自动恢复");
+        return backoffMillis;
     }
 
     /// Returns whether the message indicates a server rate limit.
